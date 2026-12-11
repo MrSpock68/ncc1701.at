@@ -1,0 +1,4 @@
+# GitHub Pages (Jekyll): diese Dateien gehoeren ins Repo, aber nicht auf die Website
+exclude:
+  - docs
+  - README.md

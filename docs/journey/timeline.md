@@ -1,0 +1,48 @@
+# Timeline
+
+Zeiten Ortszeit (MEZ/MESZ), Commit-Zeiten aus `git log`. Die Tags `h01` bis `h05` zeigen jeweils auf den
+letzten Commit eines Homepage-Meilensteins – mit `git checkout h03` lässt sich jeder Stand wieder anschauen.
+
+## Übersicht der Homepage-Commits
+
+| Datum, Zeit | Commit | Tag | Inhalt |
+|---|---|---|---|
+| 24.10.2026 00:44 | `a92c25f` | `h01` | Meilenstein 1 – **Erstflug**: Warp-Sternenfeld, Logbuch, drei Sprüche |
+| 24.10.2026 01:15 | `16270dd` | `h02` | Meilenstein 2 – **Eigene Domain**: `CNAME` von GitHub, DNS umgestellt, HTTPS |
+| 27.10.2026 22:59 | `eff1f7e` | `h03` | Meilenstein 3 – **Vier Sektoren**: Themes und Ruhemodus |
+| 26.11.2026 00:47 | `1434b8e` | | Saturn: erster Web-Build |
+| 26.11.2026 00:51 | `5577dfe` | `h04` | Meilenstein 4 – **Saturn an Bord**: Spiel läuft unter `/saturn/` |
+| 27.11.2026 00:27 | `7aa239f` | `h05` | Meilenstein 5 – **Erste Kontakte**: Play-Knopf, GoatCounter, Datenschutz |
+
+## Saturn-Builds
+
+Ab dem 27.11. kommen laufend Commits „Saturn: …“ dazu. Sie stammen vom Veröffentlichungsskript des
+Spiels und kopieren nur den fertigen Web-Build nach `saturn/`. Ihre Geschichte erzählt das Spiele-Repo;
+hier werden sie nicht einzeln aufgeführt.
+
+| Zeitraum | Commits | Inhalt |
+|---|---|---|
+| 27.11. – 11.12.2026 | `a12b5d7` … `3fcae5f` | Saturn-Meilensteine 4 bis 17: Levelfolge, Menü, Codes, Gyruss, Saturnringe, Titan, Sound, Online-Bestenliste, Landung |
+
+## Die Abende im Einzelnen
+
+### Freitag, 23. auf Samstag, 24. Oktober – Erstflug und eigene Domain
+Nach dem Umzug der Domain zu einem neuen Registrar zeigte ncc1701.at nur noch eine graue
+„Im Aufbau“-Seite. Gewünscht: etwas Spaciges mit Star-Trek-Gefühl, aber ohne Lizenzmaterial. Aus vier
+Ideen fiel die Wahl auf eine Kombination aus Warp-Sternenfeld und tippendem Logbuch mit live berechneter
+Sternzeit, dazu drei eigene Sprüche wie „Mutig dorthin, wo noch keine Homepage war.“ Kurz vor 1 Uhr lief
+die Seite unter der GitHub-Adresse. Danach Domain bei GitHub verifiziert, DNS umgestellt, Zertifikat
+abgewartet – um 01:32 Uhr war das Häkchen bei „Enforce HTTPS“ gesetzt.
+
+### Dienstag, 27. Oktober – vier Sektoren
+Farbthemen Nebula, Eisnebel, Roter Riese und Polarlicht samt passender Sternfarben, dazu ein Ruhemodus
+als Bildschirmschoner im Browser. Gefiel auf Anhieb – „Kein git revert nötig.“
+
+### Mittwoch, 25. auf Donnerstag, 26. November – Saturn an Bord
+In einem eigenen Projekt entstand ein Retro-Weltraumspiel in Godot. Sein Web-Export landete im Ordner
+`saturn/` – ncc1701.at hat damit zum ersten Mal echten Inhalt.
+
+### Freitag, 27. November – erste Kontakte
+Ein leuchtender „Play Saturn“-Knopf, ein Besucherzähler „Kontakte seit Erstflug“, eine Anzeige der
+geflogenen Missionen und eine Datenschutzseite. Das Logbuch meldet seitdem „erste Lebenszeichen nahe
+Saturn“. Kurz vor 1 Uhr standen die ersten zwei Kontakte im Panel.
