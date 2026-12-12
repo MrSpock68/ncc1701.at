@@ -7,12 +7,12 @@ letzten Commit eines Homepage-Meilensteins – mit `git checkout h03` lässt sic
 
 | Datum, Zeit | Commit | Tag | Inhalt |
 |---|---|---|---|
-| 24.10.2026 00:44 | `a92c25f` | `h01` | Meilenstein 1 – **Erstflug**: Warp-Sternenfeld, Logbuch, drei Sprüche |
-| 24.10.2026 01:15 | `16270dd` | `h02` | Meilenstein 2 – **Eigene Domain**: `CNAME` von GitHub, DNS umgestellt, HTTPS |
-| 27.10.2026 22:59 | `eff1f7e` | `h03` | Meilenstein 3 – **Vier Sektoren**: Themes und Ruhemodus |
+| 24.10.2026 00:44 | `a92c25f` | `h01` | [Meilenstein 1](meilensteine/h01_erstflug.md) – **Erstflug**: Warp-Sternenfeld, Logbuch, drei Sprüche |
+| 24.10.2026 01:15 | `16270dd` | `h02` | [Meilenstein 2](meilensteine/h02_eigene-domain.md) – **Eigene Domain**: `CNAME` von GitHub, DNS umgestellt, HTTPS |
+| 27.10.2026 22:59 | `eff1f7e` | `h03` | [Meilenstein 3](meilensteine/h03_vier-sektoren.md) – **Vier Sektoren**: Themes und Ruhemodus |
 | 26.11.2026 00:47 | `1434b8e` | | Saturn: erster Web-Build |
-| 26.11.2026 00:51 | `5577dfe` | `h04` | Meilenstein 4 – **Saturn an Bord**: Spiel läuft unter `/saturn/` |
-| 27.11.2026 00:27 | `7aa239f` | `h05` | Meilenstein 5 – **Erste Kontakte**: Play-Knopf, GoatCounter, Datenschutz |
+| 26.11.2026 00:51 | `5577dfe` | `h04` | [Meilenstein 4](meilensteine/h04_saturn-an-bord.md) – **Saturn an Bord**: Spiel läuft unter `/saturn/` |
+| 27.11.2026 00:27 | `7aa239f` | `h05` | [Meilenstein 5](meilensteine/h05_erste-kontakte.md) – **Erste Kontakte**: Play-Knopf, GoatCounter, Datenschutz |
 
 ## Saturn-Builds
 

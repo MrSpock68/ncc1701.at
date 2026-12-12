@@ -12,18 +12,18 @@ langen, gemütlichen Chat – meistens spätabends, in kleinen Schritten.
 
 | # | Meilenstein | Worum es ging |
 |---|---|---|
-| h01 | Erstflug | Idee, Warp-Sternenfeld, Logbuch mit Sternzeit, erste Version auf GitHub Pages |
-| h02 | Eigene Domain | DNS-Umzug weg von der Parkseite, Domain-Verifizierung, HTTPS |
-| h03 | Vier Sektoren | Farbthemen und Ruhemodus |
-| h04 | Saturn an Bord | Das selbst entwickelte Spiel läuft unter `/saturn/` |
-| h05 | Erste Kontakte | Play-Knopf, Besucherzähler, Datenschutzseite |
+| h01 | [Erstflug](meilensteine/h01_erstflug.md) | Idee, Warp-Sternenfeld, Logbuch mit Sternzeit, erste Version auf GitHub Pages |
+| h02 | [Eigene Domain](meilensteine/h02_eigene-domain.md) | DNS-Umzug weg von der Parkseite, Domain-Verifizierung, HTTPS |
+| h03 | [Vier Sektoren](meilensteine/h03_vier-sektoren.md) | Farbthemen und Ruhemodus |
+| h04 | [Saturn an Bord](meilensteine/h04_saturn-an-bord.md) | Das selbst entwickelte Spiel läuft unter `/saturn/` |
+| h05 | [Erste Kontakte](meilensteine/h05_erste-kontakte.md) | Play-Knopf, Besucherzähler, Datenschutzseite |
 
 ## Inhalt dieses Verzeichnisses
 
 | Datei | Inhalt |
 |---|---|
 | [timeline.md](timeline.md) | Chronologie mit allen Commits und Tags |
-| [meilensteine/](meilensteine/) | Ein Bericht pro Meilenstein *(folgt)* |
+| [meilensteine/](meilensteine/) | Ein Bericht pro Meilenstein |
 | entscheidungen.md | Die wichtigsten Weichenstellungen und warum *(folgt)* |
 | probleme-und-loesungen.md | Pannen und wie sie gelöst wurden *(folgt)* |
 | technik.md | Aufbau, DNS, Zähler, Veröffentlichung *(folgt)* |
