@@ -84,6 +84,12 @@
     transition:transform .25s ease, box-shadow .25s ease, background 1.2s ease}
   .play:hover,.play:focus-visible{transform:translateY(-1px) scale(1.03);box-shadow:0 0 34px var(--glow);outline:none}
   .play svg{width:22px;height:22px;flex:none}
+  /* Wechselnde Knopftexte: alle in einer Zelle gestapelt, die Breite richtet sich nach dem längsten */
+  .play{text-transform:none;letter-spacing:.02em}
+  .ptxt{display:grid;justify-items:center}
+  .ptxt span{grid-area:1/1;white-space:nowrap;opacity:0;transform:translateY(4px);
+    transition:opacity .5s ease, transform .5s ease}
+  .ptxt span.on{opacity:1;transform:none}
   .stat{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
   .stat b{color:var(--text);font-weight:600;letter-spacing:.05em}
   .contacts{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);display:flex;
@@ -151,10 +157,15 @@
     <div id="log"></div>
     <div id="slogan" class="slogan"></div>
     <div class="actions">
-      <a class="play" href="/saturn/" title="Saturn starten">
+      <a class="play" href="/saturn/" title="Saturn starten" aria-label="Saturn spielen">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5.2" fill="currentColor"/>
           <ellipse cx="12" cy="12" rx="10.5" ry="3.4" fill="none" stroke="currentColor" stroke-width="1.6" transform="rotate(-20 12 12)"/></svg>
-        Play Saturn
+        <span class="ptxt" aria-hidden="true">
+          <span class="on">Saturn, bin unterwegs!</span>
+          <span>Auf zum Saturn!</span>
+          <span>Kurs: Saturn</span>
+          <span>Einsteigen – Saturn wartet</span>
+        </span>
       </a>
       <span class="stat" id="saturnStat" hidden><b id="saturnCount">0</b> Missionen geflogen</span>
     </div>
@@ -333,6 +344,16 @@
   });
 
   document.querySelectorAll('.panel a').forEach(a => a.addEventListener('pointerdown', e => e.stopPropagation()));
+
+  /* ---------- Wechselnder Text auf dem Saturn-Knopf ---------- */
+  (() => {
+    const t = [...document.querySelectorAll('.ptxt span')];
+    let i = Math.floor(Math.random() * t.length);
+    const show = () => t.forEach((el, k) => el.classList.toggle('on', k === i));
+    show();
+    if (reduce) return;                                   // bei „Bewegung reduzieren“: ein fester Text
+    setInterval(() => { i = (i + 1) % t.length; show(); }, 3800);
+  })();
 
   /* ---------- Zähler (GoatCounter, ohne Cookies) ---------- */
   const GC = 'https://ncc1701at.goatcounter.com';
