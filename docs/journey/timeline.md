@@ -16,7 +16,7 @@ letzten Commit eines Homepage-Meilensteins – mit `git checkout h03` lässt sic
 | 12.12.2026 00:24 | `993b3f6` | | Making-of: Gerüst, Timeline, `_config.yml` |
 | 12.12.2026 01:15 | `2a0b99e` | | Making-of: Meilensteinberichte h01–h05 |
 | 12.12.2026 16:33 | `b2f623c` | | Saturn-Knopf mit wechselnden Texten |
-| 12.12.2026 | *nachtragen* | `h06` | [Meilenstein 6](meilensteine/h06_logbuch-an-bord.md) – **Logbuch an Bord**: Themenseiten des Making-of |
+| 13.12.2026 13:43 | `7547e3f` | `h06` | [Meilenstein 6](meilensteine/h06_logbuch-an-bord.md) – **Logbuch an Bord**: Themenseiten des Making-of |
 
 ## Saturn-Builds
 
@@ -26,7 +26,7 @@ hier werden sie nicht einzeln aufgeführt.
 
 | Zeitraum | Commits | Inhalt |
 |---|---|---|
-| 27.11. – 11.12.2026 | `a12b5d7` … `3fcae5f` | Saturn-Meilensteine 4 bis 17: Levelfolge, Menü, Codes, Gyruss, Saturnringe, Titan, Sound, Online-Bestenliste, Landung |
+| 27.11. – 12.12.2026 | `a12b5d7` … `50f0f16` | Saturn-Meilensteine 4 bis 18: Levelfolge, Menü, Codes, Gyruss, Saturnringe, Titan, Sound, Online-Bestenliste, Landung, Level 6 |
 
 ## Die Abende im Einzelnen
 
