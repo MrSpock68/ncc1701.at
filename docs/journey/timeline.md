@@ -1,6 +1,6 @@
 # Timeline
 
-Zeiten Ortszeit (MEZ/MESZ), Commit-Zeiten aus `git log`. Die Tags `h01` bis `h05` zeigen jeweils auf den
+Zeiten Ortszeit (MEZ/MESZ), Commit-Zeiten aus `git log`. Die Tags `h01` bis `h06` zeigen jeweils auf den
 letzten Commit eines Homepage-Meilensteins – mit `git checkout h03` lässt sich jeder Stand wieder anschauen.
 
 ## Übersicht der Homepage-Commits
@@ -13,6 +13,10 @@ letzten Commit eines Homepage-Meilensteins – mit `git checkout h03` lässt sic
 | 26.11.2026 00:47 | `1434b8e` | | Saturn: erster Web-Build |
 | 26.11.2026 00:51 | `5577dfe` | `h04` | [Meilenstein 4](meilensteine/h04_saturn-an-bord.md) – **Saturn an Bord**: Spiel läuft unter `/saturn/` |
 | 27.11.2026 00:27 | `7aa239f` | `h05` | [Meilenstein 5](meilensteine/h05_erste-kontakte.md) – **Erste Kontakte**: Play-Knopf, GoatCounter, Datenschutz |
+| 12.12.2026 00:24 | `993b3f6` | | Making-of: Gerüst, Timeline, `_config.yml` |
+| 12.12.2026 01:15 | `2a0b99e` | | Making-of: Meilensteinberichte h01–h05 |
+| 12.12.2026 16:33 | `b2f623c` | | Saturn-Knopf mit wechselnden Texten |
+| 12.12.2026 | *nachtragen* | `h06` | [Meilenstein 6](meilensteine/h06_logbuch-an-bord.md) – **Logbuch an Bord**: Themenseiten des Making-of |
 
 ## Saturn-Builds
 
@@ -46,3 +50,9 @@ In einem eigenen Projekt entstand ein Retro-Weltraumspiel in Godot. Sein Web-Exp
 Ein leuchtender „Play Saturn“-Knopf, ein Besucherzähler „Kontakte seit Erstflug“, eine Anzeige der
 geflogenen Missionen und eine Datenschutzseite. Das Logbuch meldet seitdem „erste Lebenszeichen nahe
 Saturn“. Kurz vor 1 Uhr standen die ersten zwei Kontakte im Panel.
+
+### Samstag, 12. Dezember – Logbuch an Bord
+Nach dem Vorbild der Entstehungsgeschichte des Spiels bekommt auch die Homepage ihr Making-of: Timeline,
+Tags `h01` bis `h06`, ein Bericht pro Meilenstein und Themenseiten – öffentlich, aber bewusst sachlich.
+Nachmittags tauscht der Saturn-Knopf sein „Play Saturn“ gegen wechselnde Funksprüche wie
+„Saturn, bin unterwegs!“ und „Kurs: Saturn“.

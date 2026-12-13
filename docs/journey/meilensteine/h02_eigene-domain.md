@@ -31,4 +31,4 @@ mit HTTPS – und ohne dass die E-Mail-Einträge der Domain dabei Schaden nehmen
   Ende**. Ohne ihn hätte der Registrar womöglich `mrspock68.github.io.ncc1701.at` daraus gemacht.
   Ein Blick auf den Screenshot vor dem Speichern hat beides abgefangen.
 
-Details stehen auch in [probleme-und-loesungen.md](../probleme-und-loesungen.md) *(folgt)*.
+Details stehen auch in [probleme-und-loesungen.md](../probleme-und-loesungen.md).

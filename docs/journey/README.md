@@ -17,6 +17,7 @@ langen, gemütlichen Chat – meistens spätabends, in kleinen Schritten.
 | h03 | [Vier Sektoren](meilensteine/h03_vier-sektoren.md) | Farbthemen und Ruhemodus |
 | h04 | [Saturn an Bord](meilensteine/h04_saturn-an-bord.md) | Das selbst entwickelte Spiel läuft unter `/saturn/` |
 | h05 | [Erste Kontakte](meilensteine/h05_erste-kontakte.md) | Play-Knopf, Besucherzähler, Datenschutzseite |
+| h06 | [Logbuch an Bord](meilensteine/h06_logbuch-an-bord.md) | Dieses Making-of, Saturn-Knopf mit wechselnden Funksprüchen |
 
 ## Inhalt dieses Verzeichnisses
 
@@ -24,10 +25,10 @@ langen, gemütlichen Chat – meistens spätabends, in kleinen Schritten.
 |---|---|
 | [timeline.md](timeline.md) | Chronologie mit allen Commits und Tags |
 | [meilensteine/](meilensteine/) | Ein Bericht pro Meilenstein |
-| entscheidungen.md | Die wichtigsten Weichenstellungen und warum *(folgt)* |
-| probleme-und-loesungen.md | Pannen und wie sie gelöst wurden *(folgt)* |
-| technik.md | Aufbau, DNS, Zähler, Veröffentlichung *(folgt)* |
-| ideen-und-ausblick.md | Was noch kommen könnte *(folgt)* |
+| [entscheidungen.md](entscheidungen.md) | Die wichtigsten Weichenstellungen und warum |
+| [probleme-und-loesungen.md](probleme-und-loesungen.md) | Pannen und wie sie gelöst wurden |
+| [technik.md](technik.md) | Aufbau, DNS, Zähler, Veröffentlichung |
+| [ideen-und-ausblick.md](ideen-und-ausblick.md) | Was noch kommen könnte |
 
 ## Bewusst draußen gelassen
 
