@@ -56,3 +56,6 @@ Nach dem Vorbild der Entstehungsgeschichte des Spiels bekommt auch die Homepage 
 Tags `h01` bis `h06`, ein Bericht pro Meilenstein und Themenseiten – öffentlich, aber bewusst sachlich.
 Nachmittags tauscht der Saturn-Knopf sein „Play Saturn“ gegen wechselnde Funksprüche wie
 „Saturn, bin unterwegs!“ und „Kurs: Saturn“.
+
+### Mittwoch, 23. Dezember – Heimweh
+Ein zweiter Knopf führt ohne Weltraumschlacht direkt ins Katzenlevel des Spiels: „Ich hab Heimweh!“

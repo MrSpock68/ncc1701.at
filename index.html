@@ -90,6 +90,9 @@
   .ptxt span{grid-area:1/1;white-space:nowrap;opacity:0;transform:translateY(4px);
     transition:opacity .5s ease, transform .5s ease}
   .ptxt span.on{opacity:1;transform:none}
+  /* Zweiter Knopf: direkt nach Hause zur Katze, zurückhaltender als der Saturn-Knopf */
+  .play.home{color:var(--accent);background:transparent;box-shadow:inset 0 0 0 1.5px var(--accent)}
+  .play.home:hover,.play.home:focus-visible{box-shadow:inset 0 0 0 1.5px var(--accent),0 0 26px var(--glow)}
   .stat{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
   .stat b{color:var(--text);font-weight:600;letter-spacing:.05em}
   .contacts{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);display:flex;
@@ -165,6 +168,16 @@
           <span>Auf zum Saturn!</span>
           <span>Kurs: Saturn</span>
           <span>Einsteigen – Saturn wartet</span>
+        </span>
+      </a>
+      <a class="play home" href="/saturn/?start=zuhause" title="Ohne Weltraumschlacht direkt nach Hause" aria-label="Direkt nach Hause zur Katze">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 3l4 4.2a9.5 9.5 0 0 1 6 0L19 3l1 8.6c.3 5-3.3 8.9-8 8.9s-8.300-3.900-8-8.900z"/>
+          <g fill="var(--bg)"><circle cx="9" cy="12" r="1.300"/><circle cx="15" cy="12" r="1.300"/><path d="M10.900 14.800h2.200L12 16.100z"/></g></svg>
+        <span class="ptxt" aria-hidden="true">
+          <span class="on">Ich hab Heimweh!</span>
+          <span>Direkt nach Hause</span>
+          <span>Nur schnell zur Katze</span>
+          <span>Hels wartet schon</span>
         </span>
       </a>
       <span class="stat" id="saturnStat" hidden><b id="saturnCount">0</b> Missionen geflogen</span>
@@ -345,15 +358,16 @@
 
   document.querySelectorAll('.panel a').forEach(a => a.addEventListener('pointerdown', e => e.stopPropagation()));
 
-  /* ---------- Wechselnder Text auf dem Saturn-Knopf ---------- */
-  (() => {
-    const t = [...document.querySelectorAll('.ptxt span')];
+  /* ---------- Wechselnde Texte auf den beiden Knöpfen ---------- */
+  document.querySelectorAll('.ptxt').forEach((knopf, nr) => {
+    const t = [...knopf.children];
     let i = Math.floor(Math.random() * t.length);
     const show = () => t.forEach((el, k) => el.classList.toggle('on', k === i));
     show();
     if (reduce) return;                                   // bei „Bewegung reduzieren“: ein fester Text
-    setInterval(() => { i = (i + 1) % t.length; show(); }, 3800);
-  })();
+    // versetzt, damit nicht beide gleichzeitig umspringen
+    setTimeout(() => setInterval(() => { i = (i + 1) % t.length; show(); }, 3800), nr * 1900);
+  });
 
   /* ---------- Zähler (GoatCounter, ohne Cookies) ---------- */
   const GC = 'https://ncc1701at.goatcounter.com';

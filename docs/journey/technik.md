@@ -28,6 +28,10 @@ Der Mauszeiger verschwindet und kommt bei Bewegung kurz wieder.
 Link auf `/saturn/`. Vier Texte liegen übereinander in einer Grid-Zelle; alle 3,8 Sekunden wird einer
 eingeblendet, der Start ist zufällig. Für Screenreader heißt der Knopf immer „Saturn spielen“.
 
+## Heimweh-Knopf
+Link auf `/saturn/?start=zuhause`, gleiche Technik wie der Saturn-Knopf, die Texte wechseln um 1,9 Sekunden versetzt.
+Das Spiel meldet solche Starts als eigenes Ereignis `heimweh-start`; „Missionen geflogen“ zählt sie nicht mit.
+
 ## Zähler
 - **GoatCounter**, Konto `ncc1701at`, ohne Cookies. Das Skript zählt jeden Seitenaufruf.
 - Angezeigt werden zwei öffentliche Zählerstände:

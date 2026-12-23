@@ -11,6 +11,7 @@ Startseite der Domain ncc1701.at – „Unbekannte Welten“. Gehostet über Git
 - Ruhemodus: Panel aus, Vollbild, langsam treibende Nebel (Button oder Taste R, Esc/Klick beendet)
 - Klick / Leertaste: Warp-Sprung
 - Play-Saturn-Knopf -> `/saturn/` (Godot-Web-Build, Quellcode in einem eigenen Repo)
+- Heimweh-Knopf -> `/saturn/?start=zuhause` (direkt ins Katzenlevel)
 - Zähler über GoatCounter (Konto `ncc1701at`, ohne Cookies): Seitenaufrufe `/` und Ereignis `saturn-start`
 - `datenschutz.html`: Datenschutzhinweise
 - `CNAME`: eigene Domain für GitHub Pages (von GitHub angelegt, nicht löschen)

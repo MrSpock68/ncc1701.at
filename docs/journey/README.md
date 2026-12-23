@@ -18,6 +18,7 @@ langen, gemütlichen Chat – meistens spätabends, in kleinen Schritten.
 | h04 | [Saturn an Bord](meilensteine/h04_saturn-an-bord.md) | Das selbst entwickelte Spiel läuft unter `/saturn/` |
 | h05 | [Erste Kontakte](meilensteine/h05_erste-kontakte.md) | Play-Knopf, Besucherzähler, Datenschutzseite |
 | h06 | [Logbuch an Bord](meilensteine/h06_logbuch-an-bord.md) | Dieses Making-of, Saturn-Knopf mit wechselnden Funksprüchen |
+| h07 | [Heimweh](meilensteine/h07_heimweh.md) | Zweiter Knopf: im Spiel direkt nach Hause zur Katze |
 
 ## Inhalt dieses Verzeichnisses
 
