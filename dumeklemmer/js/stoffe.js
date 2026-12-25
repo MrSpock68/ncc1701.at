@@ -136,6 +136,13 @@ export function schild(art, zeilen) {
   } else if (art === 'haltname') {
     const f = '600 40px Bahnschrift, DINish, "DIN Alternate", Arial, sans-serif'; g.font = f; const w = Math.min(g.measureText(zeilen[0]).width + 36, 700); l.width = w; l.height = 64; g.font = f;
     g.fillStyle = '#fff'; g.fillRect(0, 0, w, 64); g.strokeStyle = '#127a3c'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, 58); g.fillStyle = '#111'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(zeilen[0], w / 2, 34, w - 24); h = .2; b = h * w / 64;
+  } else if (art === 'verbot') { // Zeichen 250 (alle Fahrzeuge) oder 260 (Krafträder und Autos)
+    l.width = l.height = 256; g.fillStyle = '#c1121c'; g.beginPath(); g.arc(128, 128, 126, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(128, 128, 94, 0, 7); g.fill(); g.fillStyle = g.strokeStyle = '#111'; g.lineCap = g.lineJoin = 'round';
+    if (zeilen[0] !== 'alle') { g.beginPath(); g.moveTo(66, 176); g.lineTo(66, 160); g.lineTo(80, 154); g.lineTo(96, 134); g.lineTo(148, 134); g.lineTo(168, 153); g.lineTo(190, 158); g.lineTo(190, 176); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(92, 153); g.lineTo(101, 141); g.lineTo(118, 141); g.lineTo(118, 153); g.fill(); g.beginPath(); g.moveTo(125, 153); g.lineTo(125, 141); g.lineTo(145, 141); g.lineTo(156, 153); g.fill(); for (const x of [92, 164]) { g.fillStyle = '#fff'; g.beginPath(); g.arc(x, 177, 14, 0, 7); g.fill(); g.fillStyle = '#111'; g.beginPath(); g.arc(x, 177, 10, 0, 7); g.fill(); }
+      g.lineWidth = 6; for (const x of [99, 155]) { g.beginPath(); g.arc(x, 108, 13, 0, 7); g.stroke(); } g.lineWidth = 8; g.beginPath(); g.moveTo(99, 108); g.lineTo(118, 93); g.lineTo(142, 93); g.lineTo(155, 108); g.moveTo(144, 84); g.lineTo(150, 98); g.moveTo(112, 88); g.lineTo(128, 72); g.lineTo(143, 84); g.stroke(); g.beginPath(); g.arc(132, 61, 9, 0, 7); g.fill(); }
+    b = h = .6;
+  } else if (art === 'zusatz') { // weißes Zusatzzeichen
+    l.width = 384; l.height = 40 + zeilen.length * 58; g.fillStyle = '#111'; g.fillRect(0, 0, l.width, l.height); g.fillStyle = '#fff'; g.fillRect(6, 6, l.width - 12, l.height - 12); g.fillStyle = '#111'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 48px DINish, Bahnschrift, Arial, sans-serif'; zeilen.forEach((z, i) => g.fillText(z, 192, 51 + i * 58, 350)); b = .6; h = .6 * l.height / l.width;
   } else if (art === 'maxh') { // Zeichen 265, zulässige Höhe
     l.width = l.height = 256; g.fillStyle = '#c1121c'; g.beginPath(); g.arc(128, 128, 126, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(128, 128, 96, 0, 7); g.fill(); g.fillStyle = '#111'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.font = '700 62px Bahnschrift, DINish, "DIN Alternate", Arial, sans-serif'; g.fillText(zeilen[0], 128, 132, 170); for (const s of [1, -1]) { g.beginPath(); g.moveTo(128 - 24, 128 - s * 88); g.lineTo(128 + 24, 128 - s * 88); g.lineTo(128, 128 - s * 50); g.fill(); } b = h = .62;
@@ -150,5 +157,5 @@ export function schild(art, zeilen) {
     g.fillStyle = '#127a3c'; g.font = '800 170px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('H', 128, 138); b = h = .52;
   }
   const t = new THREE.CanvasTexture(l); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-  const e = { stoff: new THREE.MeshLambertMaterial({ map: t, alphaTest: art === 'halt' || art === 'maxh' ? .5 : 0 }), b, h }; schilder.set(k, e); return e;
+  const e = { stoff: new THREE.MeshLambertMaterial({ map: t, alphaTest: art === 'halt' || art === 'maxh' || art === 'verbot' ? .5 : 0 }), b, h }; schilder.set(k, e); return e;
 }

@@ -68,6 +68,17 @@ async function los() {
     const { x, z } = sp.p, n = karte.naechster(x, z, 0), s = karte.naechster(x, z, 0, true); sp.wegR = n.rang >= 3 ? n.r : undefined; sp.aufWeg = n.q < (n.rang >= 8 ? 8 : n.rang >= 5 ? 5.5 : 4.2); const nah = s.q < 22 ? s.name : ''; if ($('strasse').textContent !== (nah || 'Ratingen')) $('strasse').textContent = nah || 'Ratingen'; hinweis(); 
     let a = null, q = 26; for (const e of welt.offen.values()) for (const h of e.adr) { const l = Math.hypot(h[0] - x, h[1] - z); if (l < q) { q = l; a = h; } } $('haus').textContent = a ? (a[2] && a[2] !== nah ? a[2] + ' ' : 'Hausnummer ') + a[3] : '';
   }
+  // Gesperrte Wege: im Auto freundlich darauf hinweisen und auf Wirtschaftswegen langsam fahren
+  const SPRUCH = [, 'Anlieger frei. Bist du Anlieger? 😉', 'Nur für Land- und Forstwirtschaft. Wo ist dein Trecker? 🚜', 'Für Autos gesperrt. Mit dem Rad wärst du hier richtig 🚲', 'Privatweg. Hoffentlich guckt keiner 👀'], ENG = 'Ganz schön eng hier. Spiegel einklappen! 😅', gesagt = new Map(); let zugangVor = 0;
+  const zugangKasten = (welt.d.zugang ?? []).map(([, , , , k]) => { const m = [1e9, 1e9, -1e9, -1e9]; for (let i = 0; i < k.length; i += 2) { m[0] = Math.min(m[0], k[i]); m[1] = Math.min(m[1], k[i + 1]); m[2] = Math.max(m[2], k[i]); m[3] = Math.max(m[3], k[i + 1]); } return m; });
+  const zugang = (x, z, y) => { // Weg mit Einschränkung unter den Rädern, sonst null
+    let best = null, q = 9; (welt.d.zugang ?? []).forEach((w, n) => { const m = zugangKasten[n], r = w[3] / 2 + .6; if (x < m[0] - 4 || x > m[2] + 4 || z < m[1] - 4 || z > m[3] + 4) return; const k = w[4]; for (let i = 0; i < k.length - 2; i += 2) { const dx = k[i + 2] - k[i], dz = k[i + 3] - k[i + 1], t = Math.min(1, Math.max(0, ((x - k[i]) * dx + (z - k[i + 1]) * dz) / (dx * dx + dz * dz || 1))), a = Math.hypot(k[i] + dx * t - x, k[i + 1] + dz * t - z); if (a < r && a < q) { q = a; best = w; } } });
+    if (!best) return null; const tief = y - welt.hoehe(x, z); return best[2] ? (tief > 1 || welt.grund(x, z) - y < 1 ? best : null) : Math.abs(tief) < 1.5 ? best : null;
+  };
+  const zugangTakt = () => {
+    const w = sp.art === 'auto' && !menue.offen && !welt.bahn(sp.p.x, sp.p.z, sp.p.y) ? zugang(sp.p.x, sp.p.z, sp.p.y) : null; sp.schritttempo = w?.[1] ? 8.4 : 0; if (!w) { zugangVor = 0; return; }
+    const was = w[2] && w[1] && w[3] < 3.3 ? 5 : w[0], jetzt = performance.now(); if (was && was !== zugangVor && jetzt - (gesagt.get(was) ?? -1e9) > 45000) { gesagt.set(was, jetzt); melde(was === 5 ? ENG : SPRUCH[was]); } zugangVor = was;
+  };
   const naviTakt = () => navi.zeig(menue.o.navi && sp.art === 'auto' && !menue.offen && !!welt.bahn(sp.p.x, sp.p.z, sp.p.y), sp.p.x, sp.p.z, sp.richtung);
   const bild = (dt) => {
     const e = ein.lies(), neu = e.neu;
@@ -85,13 +96,13 @@ async function los() {
       if (sp.grenze) { sp.grenze = false; melde('Hier endet Ratingen'); } if (neu.has('strasse')) zurueck();
       if (sp.amRand) { if (sp.amRand === 'tief') zurueck(); if (performance.now() - bahnMeldung > 4000) { bahnMeldung = performance.now(); melde(NUR_AUTO); } sp.amRand = null; } if (neu.has('hupe')) ton.signal(sp.art); if (neu.has('ton')) melde(ton.schalter() ? 'Ton an' : 'Ton aus');
     }
-    welt.schritt(sp.p.x, sp.p.z, menue.offen || karte.offen ? 12 : 4); if (!karte.offen && !(menue.offen && menue.lief)) sp.schritt(dt, e); ton.schritt(menue.offen ? 0 : dt, menue.offen ? { tempo: 0, art: 'fuss' } : sp, e); if ((wo -= dt) < 0) { wo = Math.abs(sp.tempo) > 12 ? .1 : .2; woBinIch(); naviTakt(); }
+    welt.schritt(sp.p.x, sp.p.z, menue.offen || karte.offen ? 12 : 4); if (!karte.offen && !(menue.offen && menue.lief)) sp.schritt(dt, e); ton.schritt(menue.offen ? 0 : dt, menue.offen ? { tempo: 0, art: 'fuss' } : sp, e); if ((wo -= dt) < 0) { wo = Math.abs(sp.tempo) > 12 ? .1 : .2; woBinIch(); naviTakt(); zugangTakt(); }
     const t = 2 * S / sonne.shadow.mapSize.x, m = (v) => Math.round(v / t / 8) * t * 8; sonne.target.position.set(m(sp.p.x), sp.p.y, m(sp.p.z)); sonne.position.copy(sonne.target.position).addScaledVector(SONNE, 200); himmel.position.copy(kamera.position); himmel.material.uniforms.t.value += dt; ampelZeit.value += dt;
     $('tempo').textContent = Math.round(Math.abs(sp.tempo) * 3.6); if (karte.offen) karte.zeichne(sp); else { r.render(szene, kamera); if (menue.o.plan !== 'aus' && (planTakt = !planTakt)) karte.mini(sp, menue.o.drehen); }
     if (!$('bps').hidden && (bilder++, zeit += dt) > .5) { $('bps').textContent = Math.round(bilder / zeit) + ' Bilder/s'; bilder = zeit = 0; }
   };
   for (let i = 0; i < 6000 && welt.bereit(sp.p.x, sp.p.z, 620) < 1; i++) { welt.schritt(sp.p.x, sp.p.z); balken(.8 + .2 * welt.bereit(sp.p.x, sp.p.z, 620)); await new Promise((q) => setTimeout(q, 4)); }
   let alt = performance.now(); r.setAnimationLoop((n) => { const dt = Math.min(.05, Math.max(.001, (n - alt) / 1000)); anpassen((n - alt) / 1000, n); alt = n; bild(dt); });
-  document.body.classList.add('bereit'); for (const b of $('liste').children) b.disabled = false; $('m-weiter').hidden = true; $('m-karte').hidden = true; menue.zeige('start'); hin(sp.p.x, sp.p.z, sp.richtung); window.spiel = { navi, wahl, reise, menue, pause, loop: bild, welt, sp, karte, r, ein, art, hin, kamera, szene, anfangen };
+  document.body.classList.add('bereit'); for (const b of $('liste').children) b.disabled = false; $('m-weiter').hidden = true; $('m-karte').hidden = true; menue.zeige('start'); hin(sp.p.x, sp.p.z, sp.richtung); window.spiel = { zugang, navi, wahl, reise, menue, pause, loop: bild, welt, sp, karte, r, ein, art, hin, kamera, szene, anfangen };
 }
 los().catch((e) => { console.error(e); $('m-weiter').textContent = 'Geht leider nicht'; $('fehler').textContent = location.protocol === 'file:' ? 'Bitte über einen Webserver öffnen, nicht als Datei. Unter Windows startet „starten.ps1“ einen.' : 'Die Welt ließ sich nicht laden: ' + e.message; });

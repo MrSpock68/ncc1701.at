@@ -100,6 +100,7 @@ export class Spieler {
   autofahren(dt, e) {
     const st = this.steigung(1.25), s = sin(this.richtung), c = cos(this.richtung); let vor = this.v.x * s + this.v.z * c, seit = this.v.x * c - this.v.z * s;
     if (!this.luft) {
+      if (this.schritttempo && vor > this.schritttempo) { vor -= (vor - this.schritttempo) * min(1, dt * 2.5); e = { ...e, gas: 0 }; } // Wirtschaftsweg
       const f = this.aufWeg ? 1 : .55; if (e.gas > .03) vor += (vor < -.5 ? 11 : 7.2 * f * (1 - max(0, vor) / (this.aufWeg ? 58 : 24))) * e.gas * dt;
       if (e.bremse > .03) vor = vor > .5 ? max(0, vor - 13 * e.bremse * dt) : vor > -8 ? vor - 4.5 * e.bremse * dt : vor; if (e.hand) vor -= sign(vor) * min(abs(vor), 6 * dt);
       vor -= sin(st) * 6 * dt; vor -= vor * abs(vor) * .0011 * dt + sign(vor) * min(abs(vor), (this.aufWeg ? .35 : 1.4) * dt); seit *= exp(-dt * (e.hand ? 1.3 : this.aufWeg ? 8 : 4.5));

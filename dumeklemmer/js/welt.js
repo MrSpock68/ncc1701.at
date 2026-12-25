@@ -186,11 +186,11 @@ export class Welt {
   band(bau, k, b, f, rueck, decks) { // Band, das dem Gelände folgt
     const p = [], n = k.length / 2; let hn = [];
     for (let i = 0; i < n - 1; i++) {
-      const ax = k[i * 2], az = k[i * 2 + 1], bx = k[i * 2 + 2], bz = k[i * 2 + 3], l = Math.hypot(bx - ax, bz - az), t = Math.max(1, Math.ceil(l / 4));
+      const ax = k[i * 2], az = k[i * 2 + 1], bx = k[i * 2 + 2], bz = k[i * 2 + 3], l = Math.hypot(bx - ax, bz - az), t = Math.max(1, Math.ceil(l / (b > 1 ? 3 : 4)));
       for (let s = 0; s < t; s++) { p.push([ax + (bx - ax) * s / t, az + (bz - az) * s / t]); if (decks) hn.push(decks[i] + (decks[i + 1] - decks[i]) * s / t); }
     }
     p.push([k[n * 2 - 2], k[n * 2 - 1]]); if (decks) hn.push(decks[n - 1]);
-    const m = Math.max(1, Math.ceil(b / 3)); let vor = null; const reihen = [];
+    const m = Math.max(b > 2 ? 2 : 1, Math.ceil(b / 2.8)); let vor = null; const reihen = [];
     for (let i = 0; i < p.length; i++) {
       const a = p[Math.max(i - 1, 0)], q = p[i], c = p[Math.min(i + 1, p.length - 1)]; let x1 = q[0] - a[0], z1 = q[1] - a[1], x2 = c[0] - q[0], z2 = c[1] - q[1]; const l1 = Math.hypot(x1, z1), l2 = Math.hypot(x2, z2);
       if (l1) { x1 /= l1; z1 /= l1; } if (l2) { x2 /= l2; z2 /= l2; } let x = x1 + x2, z = z1 + z2; const l = Math.hypot(x, z) || 1; x /= l; z /= l;
@@ -206,7 +206,7 @@ export class Welt {
   }
 
   *bauen(e, j) { // gibt zwischendurch die Kontrolle ab, damit das Bild flüssig bleibt
-    let takt = 0; const g = new THREE.Group(), wand = new Bau(true), dach = new Bau(), glatt = new Bau(), nummer = new Bau(true), unter = new Bau(), weg = new Bau(), strich = new Bau(), beton = new Bau(), hoch = new Bau(), deck = new Bau();
+    let takt = 0; const g = new THREE.Group(), wand = new Bau(true), dach = new Bau(), glatt = new Bau(), nummer = new Bau(true), unter = new Bau(), weg = new Bau(), erde = new Bau(), strich = new Bau(), beton = new Bau(), hoch = new Bau(), deck = new Bau();
     const dazu = (b, stoff, schatten, ordnung = 0) => { const q = b.geometrie(); if (!q) return; const m = new THREE.Mesh(q, stoff); m.castShadow = schatten; m.receiveShadow = true; m.renderOrder = ordnung; m.matrixAutoUpdate = false; g.add(m); };
     e.plan = new Path2D();
     for (const h of j.g) {
@@ -226,7 +226,7 @@ export class Welt {
     for (const [art, b, belag, , , k, decks] of [...j.s].sort((p, q) => (RANG[p[0]] ?? 1) + (p[2] ? 0 : .5) - (RANG[q[0]] ?? 1) - (q[2] ? 0 : .5))) {
       if (++takt % 3 === 0) yield; if (art === 'motorway' || art === 'motorway_link') this.bahnEin(e, art, b, k, decks);
       const f = art === 'construction' ? F.baustelle : [F.asphalt, F.pflaster, F.erde, F.schotter][belag];
-      if (!decks) { this.band((RANG[art] ?? 1) < 3 ? unter : weg, k, b, f, art !== 'rail'); if (art === 'rail') this.gleis(hoch, k); continue; }
+      if (!decks) { this.band((RANG[art] ?? 1) < 3 ? (belag > 1 ? erde : unter) : weg, k, b, f, art !== 'rail'); if (art === 'rail') this.gleis(hoch, k); continue; }
       // Belag: 6 cm über der Platte, zu den Enden hin auslaufend. Gezeichnet und befahren wird dieselbe Höhe, sonst versinken die Räder
       const lage = [0]; for (let i = 2; i < k.length; i += 2) lage.push(lage.at(-1) + Math.hypot(k[i] - k[i - 2], k[i + 1] - k[i - 1])); const belagh = decks.map((h, i) => h + .06 * Math.min(1, Math.min(lage[i], lage.at(-1) - lage[i]) / 4));
       // Wo die Platte auf festem Boden aufliegt, kann eine Geländespitze durchragen: dort das Gelände mit Asphalt übermalen
@@ -249,7 +249,7 @@ export class Welt {
     for (const [a, h, k] of j.z) if (a !== 'bach') this.zaun(glatt, a, h, k, e);
     e.ampel = { p: [], u: [], a: [], p2: [], u2: [], a2: [] }; for (const n of j.n) this.ding(g, glatt, e, n);
     if (e.ampel.p.length) for (const [k, stoff] of [['', S.ampelStoff], ['2', S.maennchenStoff]]) { const q = new THREE.BufferGeometry(); for (const [n, l, m] of [['position', 'p' + k, 3], ['uv', 'u' + k, 2], ['art', 'a' + k, 3]]) q.setAttribute(n, new THREE.Float32BufferAttribute(e.ampel[l], m)); const m = new THREE.Mesh(q, stoff); m.matrixAutoUpdate = false; m.renderOrder = 1; g.add(m); } e.ampel = null;
-    yield; dazu(wand, S.wandStoff, true); yield; dazu(dach, S.dachStoff, true); yield; dazu(glatt, S.glattStoff, true); dazu(nummer, NUMMER, false); yield; dazu(hoch, S.glattStoff, true); dazu(beton, S.betonStoff, true); dazu(deck, S.deckStoff, true); dazu(unter, S.wegStoff, false, -1.2); dazu(weg, S.wegStoff, false, -1); dazu(strich, S.wegStoff, false, -.8); // nach dem Gelände, vor allem anderen: so übermalt die Straße keine Reifen und Füße
+    yield; dazu(wand, S.wandStoff, true); yield; dazu(dach, S.dachStoff, true); yield; dazu(glatt, S.glattStoff, true); dazu(nummer, NUMMER, false); yield; dazu(hoch, S.glattStoff, true); dazu(beton, S.betonStoff, true); dazu(deck, S.deckStoff, true); dazu(erde, S.wegStoff, false, -1.3); dazu(unter, S.wegStoff, false, -1.2); dazu(weg, S.wegStoff, false, -1); dazu(strich, S.wegStoff, false, -.8); // nach dem Gelände, vor allem anderen: so übermalt die Straße keine Reifen und Füße
     yield; yield* this.wald(e, g, j.b); yield;
     { const t = this.boden[kb * this.d.nx + ka], f = t.nah = this.gelaende(ka, kb, 1, true); t.m.geometry = f; this.bildFuer(ka, kb).then((s) => { if (t.nah === f) t.m.material = s; }); }
     this.szene.add(g); e.gruppe = g; e.j = null;
@@ -308,6 +308,18 @@ export class Welt {
     else if (art === 'maxh') { // vor alles hängen, was an der Brückenkante steht: Platte, Geländer, Lärmschutzwand
       let v = 2.5; const da = (v) => { const o = { x: x + Math.sin(w) * v, z: z + Math.cos(w) * v }; return this.grund(o.x, o.z) > h + 2 || this.stoss(o, .15, t[0]); }; while (v > .1 && !da(v)) v -= .1;
       tafel(S.schild('maxh', [t[1]]), t[0], w, v + .1);
+    }
+    else if (art === 'zugang') { mast(2.75); tafel(S.schild('verbot', [t[1] ? 'alle' : 'kfz']), h + 2.4, w); const z = [, ['Anlieger', 'frei'], ['Land- u. forstw.', 'Verkehr frei'], null, ['Privatweg']][t[0]]; if (z) tafel(S.schild('zusatz', z), h + 1.9, w); }
+    else if (art === 'poller') { // so eng, dass ein Rad durchpasst, aber kein Auto
+      const n = t[0] ? Math.max(1, Math.ceil((t[0] + .8) / 1.5)) + 1 : 1, C = Math.cos(w), Q = Math.sin(w); for (let i = 0; i < n; i++) { const o = n > 1 ? (i / (n - 1) - .5) * (t[0] + 1.6) : 0, X = x + C * o, Z = z - Q * o, y = this.hoehe(X, Z); bau.kasten(X, y - .2, Z, .13, 1.1, .13, w, F.strich); for (const v of [.35, .7]) bau.kasten(X, y + v, Z, .14, .15, .14, w, F.rot); this.eintragen({ planke: true, poller: true, ax: X, az: Z, bx: X, bz: Z, r: .07, unten: y - 1, oben: y + .9 }, e); }
+    }
+    else if (art === 'umlauf') { // zwei versetzte Bügel, in der Mitte ein Durchschlupf fürs Rad
+      const C = Math.cos(w), Q = Math.sin(w), aussen = t[0] / 2 + .9; for (const s of [1, -1]) { const P = (o) => [x + C * o * s + Q * .55 * s, z - Q * o * s + C * .55 * s], [ax, az] = P(.62), [bx, bz] = P(aussen), ya = this.hoehe(ax, az), yb = this.hoehe(bx, bz); for (const [X, Z, y] of [[ax, az, ya], [bx, bz, yb]]) bau.kasten(X, y - .2, Z, .07, 1.2, .07, w, F.rot); for (const v of [.5, 1]) bau.strecke([ax, ya + v, az], [bx, yb + v, bz], .07, v > .8 ? F.rot : F.strich); this.eintragen({ planke: true, poller: true, ax, az, bx, bz, unten: Math.min(ya, yb) - 1, oben: Math.max(ya, yb) + 1 }, e); }
+    }
+    else if (art === 'tor' || art === 'schranke') { // stehen offen
+      const C = Math.cos(w), Q = Math.sin(w), o = t[0] / 2 + .3, P = (s, v) => [x + C * o * s + Q * v, z - Q * o * s + C * v]; for (const s of art === 'tor' ? [1, -1] : [1]) { const [X, Z] = P(s, 0), y = this.hoehe(X, Z); bau.kasten(X, y - .3, Z, .14, 1.55, .14, w, F.mast); this.eintragen({ planke: true, ax: X, az: Z, bx: X, bz: Z, r: .08, unten: y - 1, oben: y + 1.2 }, e);
+        if (art === 'tor') { const l = Math.min(2, o), [U, V] = P(s * 1.02, l), yu = this.hoehe(U, V); for (const v of [.25, .65, 1.05]) bau.strecke([X, y + v, Z], [U, yu + v, V], .06, F.gelaender); bau.kasten(U, yu + .2, V, .06, .9, .06, w, F.gelaender); }
+        else for (let i = 0; i < 5; i++) { const q = (n) => { const d = n * t[0] / 5; return [X - C * d * .3, y + 1.1 + d * .95, Z + Q * d * .3]; }; bau.strecke(q(i), q(i + 1), .1, i % 2 ? F.strich : F.rot); } }
     }
     else if (art === 'street_lamp') { mast(5.2, .1); bau.kasten(x + Math.sin(w) * .5, h + 5.1, z + Math.cos(w) * .5, .2, .12, 1.1, w, F.mast); }
     else if (art === 'ampel') { // t: Versatz in Sekunden, Fußgängerampel, Länge des Auslegers
