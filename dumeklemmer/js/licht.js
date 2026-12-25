@@ -1,22 +1,28 @@
 // Tageszeit und künstliches Licht: Sonne, Mond, Himmel, Laternen, Fenster, Scheinwerfer.
 import * as THREE from 'three';
+import { LAGEN } from './wetter.js';
 
 /** Gemeinsame Werte für alle Materialien */
-export const LICHT = { nacht: { value: 0 }, wach: { value: 0 }, lichtZeit: { value: 0 }, lampenBild: { value: null }, lampenMitte: { value: new THREE.Vector4(0, 0, 1, 0) }, scheinOrt: { value: new THREE.Vector3() }, scheinDir: { value: new THREE.Vector3(0, 0, 1) }, scheinAn: { value: 0 } };
+export const LICHT = { nacht: { value: 0 }, wach: { value: 0 }, lichtZeit: { value: 0 }, lampenBild: { value: null }, lampenMitte: { value: new THREE.Vector4(0, 0, 1, 0) }, scheinOrt: { value: new THREE.Vector3() }, scheinDir: { value: new THREE.Vector3(0, 0, 1) }, scheinAn: { value: 0 }, nass: { value: 0 }, schnee: { value: 0 }, dunstFarbe: { value: new THREE.Color() } };
 export const einsetzen = (s) => Object.assign(s.uniforms, LICHT);
 THREE.Material.prototype.onBeforeCompile = function (s) { if (s.fragmentShader.includes('lights_pars_begin')) einsetzen(s); };
 
 // Jedes beleuchtete Material liest zusätzlich die Lichtkarte der Laternen und den Scheinwerferkegel
 THREE.ShaderChunk.lights_pars_begin += `
-uniform float nacht,scheinAn;uniform sampler2D lampenBild;uniform vec4 lampenMitte;uniform vec3 scheinOrt,scheinDir;
+float raeum=1.;uniform float nacht,scheinAn,nass,schnee;uniform vec3 dunstFarbe;uniform sampler2D lampenBild;uniform vec4 lampenMitte;uniform vec3 scheinOrt,scheinDir;
 vec3 kunstlicht(vec3 w,vec3 n){
   vec3 l=vec3(0.);vec2 u=(w.xz-lampenMitte.xy)/lampenMitte.z+.5;vec2 r=abs(u-.5);float rand=1.-smoothstep(.4,.49,max(r.x,r.y));
   if(rand>0.){vec4 t=texture2D(lampenBild,u);if(t.r>.002){float dy=w.y-lampenMitte.w-t.g/t.r;l+=vec3(1.,.72,.42)*min(t.r,1.6)*2.*rand*smoothstep(8.5,3.,dy)*smoothstep(-4.,-1.,dy)*mix(.5,1.,max(n.y,0.));}}
   if(scheinAn>0.){vec3 v=w-scheinOrt;float d=length(v);v/=max(d,.01);float k=smoothstep(.8,.97,dot(normalize(vec3(v.x,v.y*1.8,v.z)),scheinDir))*smoothstep(62.,12.,d)/(1.+d*d*.0016);l+=vec3(1.,.93,.78)*k*scheinAn*mix(.35,1.,smoothstep(0.,.35,dot(n,-v)));}
   return l*nacht;
 }`;
+// Nasses wird dunkler und spiegelt flach den Himmel, Schnee legt sich auf alles, was nach oben zeigt
+for (const n of ['lights_lambert_fragment', 'lights_phong_fragment']) THREE.ShaderChunk[n] = `
+float oben=0.;if(nass+schnee>.01){oben=smoothstep(.5,.9,(vec4(normal,0.)*viewMatrix).y);diffuseColor.rgb*=1.-.34*nass*oben;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.87,.92),schnee*raeum*oben*.88);}
+` + THREE.ShaderChunk[n];
 THREE.ShaderChunk.lights_fragment_end += `
-if(nacht>.01){vec3 wOrt=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;reflectedLight.directDiffuse+=kunstlicht(wOrt,(vec4(geometryNormal,0.)*viewMatrix).xyz)*diffuseColor.rgb;}`;
+if(nass>.01)reflectedLight.directDiffuse+=dunstFarbe*pow(1.-max(dot(normalize(vViewPosition),geometryNormal),0.),4.)*nass*oben*.42;
+if(nacht>.01){vec3 wOrt=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;reflectedLight.directDiffuse+=kunstlicht(wOrt,(vec4(geometryNormal,0.)*viewMatrix).xyz)*diffuseColor.rgb*(1.+nass*oben*.9);}`;
 
 const F = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 /** Stimmungen: Sonne (Richtung, Farbe, Stärke), Umgebung (oben, unten, Stärke), Dunst, Himmel oben, Wolken, Glut am Horizont, Sterne, Kunstlicht, Anteil heller Fenster, Belichtung */
@@ -27,40 +33,53 @@ const STIMMUNG = {
 };
 const mische = (a, b, t) => Object.fromEntries(Object.keys(a).map((k) => [k, a[k].map((v, i) => v + (b[k][i] - v) * t)]));
 
-/** Sonnenhöhe in Grad über Ratingen */
-export function sonnenhoehe(d = new Date()) {
-  const t = (d - Date.UTC(d.getUTCFullYear(), 0, 1)) / 864e5, g = 2 * Math.PI * t / 365.25, dek = -.4093 * Math.cos(g + .172), zg = 9.87 * Math.sin(2 * (g - 1.38)) - 7.53 * Math.cos(g - 1.38) - 1.5 * Math.sin(g - 1.38), std = d.getUTCHours() + d.getUTCMinutes() / 60 + 6.85 / 15 + zg / 60, h = (std - 12) * Math.PI / 12, b = 51.3 * Math.PI / 180;
-  return Math.asin(Math.sin(b) * Math.sin(dek) + Math.cos(b) * Math.cos(dek) * Math.cos(h)) * 180 / Math.PI;
+const glatt = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** Sonne über Ratingen: Höhe in Grad und Himmelsrichtung im Bogenmaß (0 Nord, im Uhrzeigersinn) */
+export function sonnenstand(d = new Date()) {
+  const n = (d - Date.UTC(2000, 0, 1, 12)) / 864e5, R = Math.PI / 180, L = 280.46 + .9856474 * n, g = (357.528 + .9856003 * n) * R, l = (L + 1.915 * Math.sin(g) + .02 * Math.sin(2 * g)) * R, e = 23.439 * R, dek = Math.asin(Math.sin(e) * Math.sin(l)), ra = Math.atan2(Math.cos(e) * Math.sin(l), Math.cos(l)), st = (280.46062 + 360.98564737 * n + 6.85) * R, H = st - ra, b = 51.3 * R;
+  const h = Math.asin(Math.sin(b) * Math.sin(dek) + Math.cos(b) * Math.cos(dek) * Math.cos(H)), a = Math.atan2(-Math.sin(H), Math.tan(dek) * Math.cos(b) - Math.sin(b) * Math.cos(H)); return [h / R, a];
+}
+/** Sonnenauf- und -untergang dieses Tages */
+export function sonnenzeiten(d = new Date()) {
+  const t0 = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(), aus = []; let vor = sonnenstand(new Date(t0))[0] > -.833; for (let m = 1; m < 1440; m++) { const jetzt = sonnenstand(new Date(t0 + m * 6e4))[0] > -.833; if (jetzt !== vor) aus.push(new Date(t0 + m * 6e4)); vor = jetzt; } return aus;
 }
 
 export class Tageszeit {
   constructor({ szene, sonne, umgebung, renderer }) {
-    Object.assign(this, { szene, sonne, umgebung, renderer }); this.jetzt = mische(STIMMUNG.tag, STIMMUNG.tag, 0); this.ziel = this.jetzt; this.richtung = new THREE.Vector3(); this.art = 'tag'; this.seit = 0;
-    const u = this.u = { s: { value: this.richtung }, d: { value: new THREE.Color() }, o: { value: new THREE.Color() }, w: { value: new THREE.Color() }, glut: { value: 0 }, sterne: { value: 0 }, t: { value: 0 }, mond: { value: new THREE.Vector3(.42, .74, -.5).normalize() } };
+    Object.assign(this, { szene, sonne, umgebung, renderer }); this.jetzt = mische(STIMMUNG.tag, STIMMUNG.tag, 0); this.ziel = this.jetzt; this.richtung = new THREE.Vector3(); this.art = 'tag'; this.seit = 0; this.wetter = { ...LAGEN.klar }; this.lage = this.wetter; this.blitz = 0;
+    const u = this.u = { s: { value: this.richtung }, d: { value: new THREE.Color() }, o: { value: new THREE.Color() }, w: { value: new THREE.Color() }, glut: { value: 0 }, sterne: { value: 0 }, decke: { value: .3 }, dicht: { value: 0 }, t: { value: 0 }, mond: { value: new THREE.Vector3(.42, .74, -.5).normalize() } };
     this.himmel = new THREE.Mesh(new THREE.SphereGeometry(4000, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: u,
       vertexShader: 'varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `varying vec3 v;uniform vec3 s,d,o,w,mond;uniform float t,glut,sterne;
+      fragmentShader: `varying vec3 v;uniform vec3 s,d,o,w,mond;uniform float t,glut,sterne,decke,dicht;
 float z(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float z3(vec3 p){return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(z(i),z(i+vec2(1,0)),f.x),mix(z(i+vec2(0,1)),z(i+vec2(1,1)),f.x),f.y);}
 void main(){vec3 r=normalize(v);float h=max(r.y,0.);vec3 c=mix(d,o,pow(smoothstep(0.,.75,h),.62));float q=max(dot(r,s),0.),seite=max(dot(normalize(r.xz+1e-4),normalize(s.xz)),0.);
 c+=glut*(vec3(1.,.36,.08)*pow(seite,3.)*exp(-h*7.)*.75+vec3(.8,.25,.3)*exp(-h*4.5)*.16);
 if(sterne>.01){vec3 g=r*190.,i=floor(g);float e=z3(i),f=length(fract(g)-.5);c+=sterne*step(.9965,e)*smoothstep(.34,0.,f)*smoothstep(.02,.25,h)*(.55+.45*sin(t*400.+e*900.))*1.1*vec3(.9,.95,1.);
 float m=dot(r,mond),k=smoothstep(.99965,.99975,m);c+=sterne*(pow(max(m,0.),1800.)*.35+pow(max(m,0.),60.)*.05)*vec3(.7,.8,1.);c=mix(c,vec3(1.,.97,.88)*(.82+.18*n(r.xz*160.)),k*sterne);}
-vec2 p=r.xz/(h+.12)*1.5+t;float b=n(p)*.5+n(p*2.1)*.27+n(p*4.3)*.15+n(p*8.7)*.08;c=mix(c,w+glut*vec3(.5,.2,.05)*pow(q,4.),smoothstep(.5,.78,b)*smoothstep(.03,.25,h)*.85);
-c+=vec3(1.,.85,.6)*(1.-sterne)*(pow(q,900.)*3.+pow(q,12.)*.16);gl_FragColor=vec4(c,1.);
+vec2 p=r.xz/(h+.12)*1.5+t;float b=n(p)*.5+n(p*2.1)*.27+n(p*4.3)*.15+n(p*8.7)*.08;c=mix(c,w+glut*vec3(.5,.2,.05)*pow(q,4.),smoothstep(.62-.62*decke,.86-.34*decke,b)*smoothstep(.03,.25,h)*mix(.85,.95,decke));
+c+=vec3(1.,.85,.6)*(1.-sterne)*(1.-smoothstep(.55,.95,decke))*(pow(q,900.)*3.+pow(q,12.)*.16);c=mix(c,d,dicht);gl_FragColor=vec4(c,1.);
 #include <colorspace_fragment>
 }` })); this.himmel.frustumCulled = false; this.himmel.renderOrder = -3; szene.add(this.himmel); this.setze();
   }
   /** art: tag, abend, nacht oder uhr (wie draußen) */
   waehle(art, sofort) { this.art = art; this.berechne(); if (sofort) { this.jetzt = this.ziel; this.setze(); } }
-  berechne() { this.seit = 0; if (this.art !== 'uhr') return void (this.ziel = STIMMUNG[this.art] ?? STIMMUNG.tag); const h = sonnenhoehe(); this.ziel = h > 9 ? STIMMUNG.tag : h > 0 ? mische(STIMMUNG.abend, STIMMUNG.tag, h / 9) : h > -8 ? mische(STIMMUNG.nacht, STIMMUNG.abend, 1 + h / 8) : STIMMUNG.nacht; }
+  berechne() { this.seit = 0; if (this.art !== 'uhr') return void (this.ziel = STIMMUNG[this.art] ?? STIMMUNG.tag); const [h, a] = sonnenstand(), dir = [Math.sin(a), Math.max(.17, Math.tan(h * Math.PI / 180)), -Math.cos(a)], T = { ...STIMMUNG.tag, dir }, A = { ...STIMMUNG.abend, dir };
+    this.ziel = h > 4.5 ? T : h > .5 ? mische(A, T, (h - .5) / 4) : h > -3 ? A : h > -9 ? mische(STIMMUNG.nacht, A, (h + 9) / 6) : STIMMUNG.nacht; // Tag ab knapp 5 Grad: im Dezember etwa 9:15 bis 15:50 Uhr
+  }
+  /** neue Wetterlage; blendet über */
+  wetterwechsel(l, sofort) { this.lage = l; if (sofort) { this.wetter = { ...l, wind: [...l.wind] }; this.setze(); } }
   schritt(dt) {
     this.u.t.value += dt * .004; LICHT.lichtZeit.value += dt; if ((this.seit += dt) > 30 && this.art === 'uhr') this.berechne();
+    { const w = this.wetter, l = this.lage; if (w !== l) { const f = Math.min(1, dt * .8); let rest = 0; for (const k of ['w', 'r', 's', 'nass', 'g']) { w[k] += (l[k] - w[k]) * f; rest = Math.max(rest, Math.abs(l[k] - w[k])); } w.sicht = Math.exp(Math.log(w.sicht) + (Math.log(l.sicht) - Math.log(w.sicht)) * f); w.wind = w.wind.map((v, i) => v + (l.wind[i] - v) * f); if (rest < .004 && Math.abs(w.sicht / l.sicht - 1) < .01) this.wetter = { ...l }, this.lage = this.wetter; this.setze(); } }
+    if (this.wetter.g > .5 && (this.naechster = (this.naechster ?? 4) - dt) < 0) { this.naechster = 6 + Math.random() * 14; this.blitz = 1; this.donner?.(.6 + Math.random() * 2.4); } if (this.blitz > 0) { this.blitz -= dt * 3.2; this.umgebung.intensity = this.grund_ + (this.blitz > .75 || (this.blitz > .35 && this.blitz < .55) ? 3.5 : 0); if (this.blitz <= 0) this.umgebung.intensity = this.grund_; }
     if (this.jetzt === this.ziel) return; const f = Math.min(1, dt * 1.5); let rest = 0; for (const k in this.ziel) for (let i = 0; i < this.ziel[k].length; i++) rest = Math.max(rest, Math.abs(this.ziel[k][i] - this.jetzt[k][i])); this.jetzt = rest < .004 ? this.ziel : mische(this.jetzt, this.ziel, f); this.setze();
   }
   setze() {
-    const j = this.jetzt, { sonne, umgebung, szene, renderer, u } = this; this.richtung.set(...j.dir).normalize(); if (this.richtung.y < .16) { this.richtung.y = .16; this.richtung.normalize(); } sonne.color.setRGB(...j.sonne); sonne.intensity = j.s[0]; umgebung.color.setRGB(...j.oben); umgebung.groundColor.setRGB(...j.unten); umgebung.intensity = j.u[0];
-    szene.fog.color.setRGB(...j.dunst); u.d.value.setRGB(...j.dunst); u.o.value.setRGB(...j.himmel); u.w.value.setRGB(...j.wolke); u.glut.value = j.glut[0]; u.sterne.value = j.sterne[0]; renderer.toneMappingExposure = j.licht[0]; LICHT.nacht.value = j.nacht[0]; LICHT.wach.value = j.wach[0];
+    const j = this.jetzt, { sonne, umgebung, szene, renderer, u } = this; this.richtung.set(...j.dir).normalize(); if (this.richtung.y < .16) { this.richtung.y = .16; this.richtung.normalize(); } const wt = this.wetter, truebe = Math.max(glatt(.55, 1, wt.w), glatt(1500, 300, wt.sicht)), G = (c, k, m) => { const g = (c[0] * .3 + c[1] * .59 + c[2] * .11) * m; return c.map((v) => v + (g * 1.02 - v) * k); };
+    sonne.color.setRGB(...j.sonne); sonne.intensity = j.s[0] * (1 - .86 * truebe); umgebung.color.setRGB(...G(j.oben, truebe * .8, 1)); umgebung.groundColor.setRGB(...G(j.unten, truebe * .5, 1)); umgebung.intensity = this.grund_ = j.u[0] * (1 + .08 * truebe);
+    const dunst = G(j.dunst, truebe * .85, .9), top = j.himmel.map((v, i) => v + (dunst[i] * .82 - v) * truebe * .92); szene.fog.color.setRGB(...dunst); LICHT.dunstFarbe.value.setRGB(...dunst); u.d.value.setRGB(...dunst); u.o.value.setRGB(...top); u.w.value.setRGB(...G(j.wolke, truebe * .85, .84)); u.glut.value = j.glut[0] * (1 - .85 * truebe); u.sterne.value = j.sterne[0] * (1 - truebe); u.decke.value = wt.w * .9 + truebe * .1;
+    u.dicht.value = glatt(1300, 250, wt.sicht) * .97; LICHT.nass.value = wt.nass; LICHT.schnee.value = wt.s > .05 ? Math.min(1, .35 + wt.s) : 0; const weit = this.weite ?? 1400, sicht = wt.sicht; szene.fog.near = sicht < weit * 1.6 ? sicht * .03 : weit * .3; szene.fog.far = Math.min(weit * 1.05, sicht * 1.1); renderer.toneMappingExposure = j.licht[0]; LICHT.nacht.value = j.nacht[0]; LICHT.wach.value = Math.max(j.wach[0], truebe * .12);
   }
 }
 

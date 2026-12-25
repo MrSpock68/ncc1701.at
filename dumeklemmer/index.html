@@ -37,6 +37,7 @@ addEventListener('spielstart', () => { (function melde(n) { if (window.goatcount
     <div class="tafel"><h1 id="titel">Dumeklemmer</h1><p id="unter">Einmal durch Ratingen in 3D</p></div>
     <nav id="liste"><button id="m-weiter" disabled>Welt wird geladen …</button><button id="m-karte" disabled>Karte und Orte</button><button id="m-start" disabled>Startort wählen</button><button id="m-optionen" disabled>Optionen</button><button id="m-steuerung" disabled>Steuerung</button><button id="m-quellen" disabled>Quellen</button></nav>
     <div id="lade"><i id="balken"></i></div><p id="fehler" role="alert"></p>
+    <p id="wetter"></p>
     <p id="baustelle"><b>In Entwicklung.</b> Hier wird noch gebaut: Manches fehlt, manches ruckelt, manches steht schief.</p>
     <p id="fuss"><a href="/">ncc1701.at</a> · <a href="/datenschutz.html">Datenschutz</a></p>
   </div>
@@ -49,6 +50,7 @@ addEventListener('spielstart', () => { (function melde(n) { if (window.goatcount
     <p>Straßen, Häuser, Wege, Wald und Namen: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a>, Lizenz ODbL.</p>
     <p>Gelände (DGM1) und 3D-Gebäude (LoD2): <a href="https://www.bezreg-koeln.nrw.de/geobasis-nrw">Geobasis NRW</a>, <a href="https://www.govdata.de/dl-de/zero-2-0">Datenlizenz Deutschland Zero 2.0</a>.</p>
     <p>Autobahnschilder: Ziele, Nummern und Tempolimits aus OpenStreetMap, die Standorte sind geschätzt. Schrift: <a href="https://github.com/playbeing/dinish">DINish</a>, Lizenz OFL.</p>
+    <p>Wetter: Messwerte des <a href="https://www.dwd.de/">Deutschen Wetterdienstes</a> vom Flughafen Düsseldorf, abgerufen über <a href="https://brightsky.dev/">Bright Sky</a>. In den Optionen abschaltbar.</p>
     <p>3D-Technik: <a href="https://threejs.org/">Three.js</a>. Angeregt von <a href="https://ruhrside.com/">Ruhrside</a> von Felix Rieseberg.</p>
     <p>Gelände, Häuser, Dächer und Straßen sind echt. Fenster, Türen und Farben sind erfunden.</p></div></section>
 </main>

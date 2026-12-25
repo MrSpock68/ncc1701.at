@@ -27,6 +27,7 @@ export function bodenStoff(bild) {
     diffuseColor.rgb*=1.+nah*(fein-.5)*.6;`);
 }
 const ASPHALT = `
+    raeum=.32;
     diffuseColor.rgb*=.93+.14*rau(vWelt.xz*.4);
     diffuseColor.rgb*=1.+nah*(korn(vWelt.xz*24.)-.5)*.3;`;
 // Die Straße rückt in der Tiefe 6 % auf die Kamera zu, ohne auf dem Bild zu wandern: So sticht kein Gras durch die Fahrbahn.

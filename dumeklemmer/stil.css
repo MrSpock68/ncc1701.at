@@ -72,3 +72,4 @@ html,body{overscroll-behavior:none}#anzeige,#bild,#kartenblatt{user-select:none;
 @media(max-width:700px) and (min-height:521px){#navi,.finger #navi{top:336px;left:14px;transform:none;max-width:56vw}#navi canvas{max-height:11vh}}
 @media(max-height:520px){.finger #navi{left:144px;transform:none;max-width:34vw}}
 #meldung{max-width:min(92vw,900px);width:max-content;line-height:1.25}@media(max-width:820px),(max-height:520px){#meldung{font-size:20px;padding:8px 16px;width:max-content}}
+#wetter{font-size:15px;line-height:1.35;margin:14px 6px 0;text-shadow:0 1px 4px #000}#wetter:empty{display:none}

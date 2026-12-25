@@ -8,7 +8,8 @@ export const OPTIONEN = [
   ['anpassen', 'Auflösung sinkt, wenn es ruckelt', 'schalter', true],
   ['bps', 'Bilder pro Sekunde zeigen', 'schalter', false],
   ['Stimmung'],
-  ['tageszeit', 'Tageszeit', 'wahl', 'tag', { tag: 'Tag', abend: 'Abend', nacht: 'Nacht', uhr: 'Wie draußen' }],
+  ['tageszeit', 'Tageszeit', 'wahl', 'uhr', { uhr: 'Wie draußen', tag: 'Tag', abend: 'Abend', nacht: 'Nacht' }],
+  ['wetter', 'Wetter', 'wahl', 'draussen', { draussen: 'Wie draußen', klar: 'Heiter', wolken: 'Bedeckt', niesel: 'Niesel', regen: 'Regen', nebel: 'Nebel', schnee: 'Schnee', gewitter: 'Gewitter' }],
   ['Stadtplan und Navi'],
   ['plan', 'Größe', 'wahl', 'mittel', { aus: 'Aus', klein: 'Klein', mittel: 'Mittel', gross: 'Groß' }],
   ['drehen', 'Dreht sich mit', 'schalter', true],
@@ -24,12 +25,12 @@ const STANDARD = Object.fromEntries(OPTIONEN.filter((o) => o.length > 1).map((o)
 const TASTEN = [
   ['Zu Fuß', [['Laufen', 'W A S D', 'Linker Stick', 'Linker Daumen'], ['Sprinten', 'Umschalt', 'RT', 'Stick ganz ausziehen'], ['Springen', 'Leertaste', 'A', 'Springen'], ['Umsehen', 'Maus', 'Rechter Stick', 'Rechts wischen'], ['Einsteigen, aufsteigen', 'F', 'Y', 'Gelber Knopf']]],
   ['Mit Rad und Auto', [['Gas, Bremse', 'W, S', 'RT, LT', 'Pedale rechts'], ['Lenken', 'A, D', 'Linker Stick', 'Linker Daumen'], ['Handbremse', 'Leertaste', 'A'], ['Wenden', 'Q', 'Steuerkreuz runter', 'Wenden'], ['Kräftiger treten', 'Umschalt', 'RT'], ['Klingel, Hupe', 'E', 'X', 'Hupe'], ['Aussteigen', 'F', 'Y', 'Gelber Knopf']]],
-  ['Spiel', [['Direkt wechseln: Fuß, Rad, Auto', '1, 2, 3', 'LB, RB', 'Oben rechts'], ['Karte', 'M', 'Ansicht-Taste', 'Karte'], ['Pause', 'Esc', 'Menü-Taste', 'Pause'], ['Zurück auf die Straße', 'R', 'Steuerkreuz hoch', 'Zur Straße'], ['Kamera-Abstand', 'C', 'Rechter Stick drücken', 'Kamera'], ['Ton an, aus', 'N', 'In den Optionen'], ['Tag, Abend, Nacht', 'T', 'In den Optionen', 'In den Optionen']]],
+  ['Spiel', [['Direkt wechseln: Fuß, Rad, Auto', '1, 2, 3', 'LB, RB', 'Oben rechts'], ['Karte', 'M', 'Ansicht-Taste', 'Karte'], ['Pause', 'Esc', 'Menü-Taste', 'Pause'], ['Zurück auf die Straße', 'R', 'Steuerkreuz hoch', 'Zur Straße'], ['Kamera-Abstand', 'C', 'Rechter Stick drücken', 'Kamera'], ['Ton an, aus', 'N', 'In den Optionen'], ['Tageszeit', 'T', 'In den Optionen', 'In den Optionen'], ['Wetter', 'X', 'In den Optionen', 'In den Optionen']]],
 ];
 
 export class Menue {
   constructor(tun) { // tun: weiter(), karte(), geaendert(optionen, schluessel), grafikkarte
-    this.tun = tun; this.offen = true; this.lief = false; this.seit = 0; this.standard = { ...STANDARD, ...tun.vorgabe }; this.o = { ...this.standard }; try { const g = JSON.parse(localStorage.getItem(MERK)) ?? {}; for (const k in STANDARD) if (typeof g[k] === typeof STANDARD[k]) this.o[k] = g[k]; } catch { /* nichts gemerkt */ }
+    this.tun = tun; this.offen = true; this.lief = false; this.seit = 0; this.standard = { ...STANDARD, ...tun.vorgabe }; this.o = { ...this.standard }; try { const g = JSON.parse(localStorage.getItem(MERK)) ?? {}; if (!('wetter' in g)) delete g.tageszeit; /* neue Vorgabe: wie draußen */ for (const k in STANDARD) if (typeof g[k] === typeof STANDARD[k]) this.o[k] = g[k]; } catch { /* nichts gemerkt */ }
     const eintraege = [['weiter', () => tun.weiter()], ['karte', () => tun.karte()], ['start', () => this.zeige('start')], ['optionen', () => this.zeige('optionen')], ['steuerung', () => this.zeige('steuerung')], ['quellen', () => this.zeige('quellen')]];
     for (const [n, f] of eintraege) $('m-' + n).onclick = f; for (const b of document.querySelectorAll('.zurueck')) b.onclick = () => this.zurueck(); $('standard').onclick = () => { this.o = { ...this.standard }; this.baue(); this.merke(); $('standard').focus(); };
     $('tasten').innerHTML = TASTEN.map(([t, z]) => `<section><h3>${t}</h3>${z.map(([a, k, p, f]) => `<div class="zeile${f ? '' : ' ohne'}"><span>${a}</span><kbd class="t">${k}</kbd><kbd class="p">${p}</kbd><kbd class="f">${f ?? ''}</kbd></div>`).join('')}</section>`).join('');
