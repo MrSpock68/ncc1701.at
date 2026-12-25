@@ -1,0 +1,63 @@
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;background:#c3d3dc;color:#111;font:16px/1.45 Bahnschrift,"DIN Alternate","Roboto Condensed","Arial Narrow",Arial,sans-serif}
+#bild{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer}button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#anzeige{position:fixed;inset:0;pointer-events:none;color:#fff;transition:opacity .25s}.menue #anzeige{opacity:0}
+#arten{position:absolute;right:24px;bottom:38px;display:flex;gap:6px;pointer-events:auto}
+#arten button{background:#1b2430d9;padding:10px 14px;border-radius:4px;min-height:44px}#arten button[aria-pressed=true]{background:#f6c400;color:#111}
+#meldung{position:absolute;top:24%;left:50%;transform:translateX(-50%);background:#f6c400;color:#111;border:4px solid #111;border-radius:8px;padding:10px 28px;font-size:30px;font-weight:700;opacity:0;transition:opacity .3s;text-align:center}#meldung.an{opacity:1}
+#kartenblatt{position:fixed;inset:0;display:none}.kartenmodus #kartenblatt{display:block}.kartenmodus #anzeige{display:none}
+#karte{width:100%;height:100%;display:block;cursor:crosshair;touch-action:none}
+#orte{position:absolute;left:20px;top:20px;display:flex;flex-direction:column;gap:5px;align-items:flex-start}
+#orte button{background:#f6c400;border:2px solid #111;border-radius:4px;padding:7px 14px;font-weight:600}#orte button:hover{background:#fff}
+#zuknopf{position:absolute;right:20px;top:20px;background:#1b2430;color:#fff;border-radius:4px;padding:10px 18px}
+#kartenblatt p{position:absolute;left:20px;bottom:14px;margin:0;color:#fff;text-shadow:0 1px 4px #000}
+kbd{font:600 14px/1 Arial,sans-serif;background:#f4f1e8;color:#14181f;border-radius:4px;padding:5px 8px;display:inline-block;box-shadow:0 2px 0 #0006;white-space:nowrap}
+#anzeige kbd.p,.pad #anzeige kbd.t{display:none}.pad #anzeige kbd.p{display:inline-block;border-radius:14px}
+#leiste{position:absolute;left:22px;top:18px;display:flex;gap:18px;background:#141a24cc;padding:8px 14px;border-radius:4px}#leiste kbd,#arten kbd{margin-right:8px}
+#bps{position:absolute;right:22px;top:18px;background:#141a24cc;padding:6px 12px;border-radius:4px}
+#plan{--b:270px;position:absolute;left:22px;bottom:22px;width:var(--b);background:#141a24;border:3px solid #141a24;border-radius:6px;overflow:hidden;box-shadow:0 4px 16px #0007}#plan.klein{--b:200px}#plan.gross{--b:400px}
+#mini{display:block;width:100%;height:calc(var(--b)*.82)}#plan.aus #mini{display:none}
+#wo{background:#1d3f8c;padding:7px 12px 6px;text-align:center;border-bottom:3px solid #141a24}#strasse{display:block;font-size:21px;font-weight:600;line-height:1.15}#haus{font-size:14px;opacity:.85}#haus:empty{display:none}
+#fahrt{position:absolute;right:24px;bottom:92px;text-shadow:0 2px 6px #000a}#fahrt b{font-size:54px;line-height:1;font-weight:600}#fahrt small{font-size:18px;margin-left:6px}
+#hinweis{position:absolute;left:50%;bottom:17%;transform:translateX(40px);background:#141a24e0;border-radius:4px;padding:11px 18px;font-size:19px;display:flex;gap:12px;align-items:center}
+#menue{position:fixed;inset:0;display:none;gap:34px;padding:7vh 6vw;align-items:flex-start;background:linear-gradient(90deg,#0d1420d9,#0d142040 70%);color:#f4f1e8}.menue #menue{display:flex}
+#spalte{width:300px;flex:none}.tafel{background:#f6c400;color:#111;border:5px solid #111;border-radius:13px;padding:18px 14px;text-align:center;box-shadow:0 0 0 4px #f6c400,0 10px 30px #0007;margin:4px 4px 28px}
+h1{font-size:36px;line-height:1.05;margin:0 0 5px;font-weight:700}.tafel p{font-size:18px;margin:0}h2{margin:0;font-size:34px;font-weight:600}h3{margin:20px 0 8px;color:#f6c400;font-size:19px;font-weight:600}h3:first-child{margin-top:0}
+#liste{display:flex;flex-direction:column;background:#111824eb;border-radius:4px;overflow:hidden}#liste button{background:none;text-align:left;padding:13px 20px;font-size:22px;font-weight:600;border-bottom:1px solid #ffffff1f}#liste button:last-child{border:0}
+#liste button:disabled{opacity:.55;cursor:default}#liste button:not(:disabled):hover,#liste button:focus{background:#f6c400;color:#111;outline:0}#liste .gewaehlt{box-shadow:inset 5px 0 #f6c400;color:#f6c400}
+#lade{height:6px;background:#fff3;margin-top:16px;border-radius:3px;overflow:hidden}#balken{display:block;height:100%;width:0;background:#f6c400;transition:width .2s}.bereit #lade{display:none}#fehler{background:#a3201a;padding:10px 14px}#fehler:empty{display:none}
+.seite{flex:1;max-width:780px;max-height:86vh;display:flex;flex-direction:column;background:#111824f2;border-radius:6px;padding:24px 28px}.seite header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.zurueck,#standard{background:none;border:2px solid #f4f1e8a0;border-radius:4px;padding:8px 16px;font-weight:600}.zurueck:hover,#standard:hover{background:#f4f1e8;color:#111}.seite footer{text-align:right;padding-top:16px}
+.rollt{overflow:auto;scrollbar-color:#f4f1e860 transparent;padding-right:8px}.text a{color:#9cc3ff}
+.zeile{display:flex;align-items:center;gap:12px;background:#ffffff0d;border-radius:4px;padding:7px 14px;margin-bottom:5px;min-height:46px}.zeile>span{flex:1}.zeile:focus{outline:0;background:#f6c4002e;box-shadow:inset 4px 0 #f6c400}
+.zeile output{min-width:120px;text-align:center;font-weight:600}.zeile input{width:200px;accent-color:#f6c400}.zeile input+output{min-width:64px;text-align:right}.zeile button{background:#0007;width:38px;height:34px;border-radius:4px;font-size:20px}.fest output{text-align:right}
+.zeile .schalter{width:54px;height:28px;position:relative;background:#fff3;border-radius:15px}.schalter::after{content:"";position:absolute;left:4px;top:4px;width:20px;height:20px;border-radius:50%;background:#f4f1e8;transition:left .15s}.an .schalter{background:#f6c400}.an .schalter::after{left:30px;background:#111}.zeile:has(.schalter) output{min-width:0}
+#tasten .zeile,.kopf{display:grid;grid-template-columns:1fr 130px 180px}.kopf{background:none;min-height:0;padding-bottom:0}#tasten kbd{justify-self:start}#tasten kbd.p{border-radius:14px}
+#quelle{position:fixed;right:10px;bottom:8px;font-size:13px;color:#fff;text-shadow:0 1px 3px #000}#quelle a{color:inherit}
+.breit{max-width:none;height:86vh}#wahlfeld{flex:1;display:flex;gap:22px;min-height:0}#kartenfeld{flex:1.35;position:relative;min-width:0}#stadtkarte{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}#kartenfeld p{position:absolute;left:4px;right:56px;bottom:0;margin:0;font-size:15px;opacity:.8;pointer-events:none}
+#zoom{position:absolute;right:0;bottom:0;display:flex;flex-direction:column;gap:5px}#zoom button{width:40px;height:40px;font-size:22px;background:#000a;border-radius:4px}
+#rechts{flex:1;display:flex;flex-direction:column;gap:10px;min-width:260px;max-width:520px}#suche{font:inherit;padding:11px 14px;border-radius:4px;border:2px solid #f4f1e850;background:#0006;color:#fff}#suche:focus{outline:0;border-color:#f6c400}
+#wahl{flex:1;overflow:auto;display:flex;flex-direction:column;gap:5px;scrollbar-color:#f4f1e860 transparent}#wahl button{background:#1d3f8c;border:2px solid #fff;border-radius:5px;padding:0 14px;min-height:34px;flex:1 0 34px;max-height:60px;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left}#wahl b{font-size:20px;font-weight:600;line-height:1.2}#wahl span{font-size:14px;opacity:.85;text-align:right}
+#wahl button:hover,#wahl button:focus{background:#f6c400;color:#111;border-color:#111;outline:0}#zufall{background:#f6c400;color:#111;font-weight:600;font-size:19px;padding:12px;border-radius:4px}#zufall:hover,#zufall:focus{background:#fff}
+#reise{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:#141b26;z-index:5}.reist #reise{display:flex}#reise .tafel{min-width:320px;padding:28px 40px}.fortschritt{width:320px;height:6px;background:#fff3;border-radius:3px;overflow:hidden}#reisebalken{display:block;height:100%;width:0;background:#f6c400}
+@media(max-width:1500px){.waehlt #menue{padding:4vh 2.5vw;gap:22px}.waehlt #spalte{width:240px}.waehlt h1{font-size:28px}.waehlt .breit{height:90vh;max-height:90vh;padding:18px 22px}}
+@media(max-width:900px){#menue{flex-wrap:wrap;overflow:auto;padding:20px}#spalte{width:100%;max-width:300px}#plan{--b:200px}#tasten .zeile,.kopf{grid-template-columns:1fr 90px 120px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* Touch */
+html,body{overscroll-behavior:none}#anzeige,#bild,#kartenblatt{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#stick,#oben,#pedale,.mitfinger,.nurfinger,#tasten kbd.f{display:none}.finger .mitfinger{display:inline}.finger .mitmaus{display:none}
+#baustelle{font-size:15px;line-height:1.35;margin:18px 4px 0;padding:10px 14px;background:#111824c0;border-left:5px solid #f6c400;border-radius:4px}#fuss{font-size:14px;margin:12px 4px 0;opacity:.85}#fuss a{color:inherit}
+.finger #leiste,.finger #hinweis kbd,.finger #arten kbd{display:none!important}
+.finger #stick{display:block;position:absolute;left:120px;top:calc(100% - 120px);width:116px;height:116px;margin:-58px 0 0 -58px;border-radius:50%;background:#141a2455;border:2px solid #ffffff70;opacity:.55}.finger #stick.an{opacity:1}#stick i{position:absolute;left:31px;top:31px;width:50px;height:50px;border-radius:50%;background:#ffffffb0}
+.finger #oben{display:flex;gap:6px;position:absolute;left:14px;top:14px;pointer-events:auto}#oben button,#pedale button{background:#1b2430d9;border-radius:6px;padding:0 14px;min-height:46px;touch-action:none}#oben button:active,#pedale button:active,#pedale .an{background:#f6c400;color:#111}
+.finger #pedale{display:flex;gap:12px;align-items:flex-end;position:absolute;right:22px;bottom:40px;pointer-events:auto}#pedale button{min-width:84px;height:84px;font-weight:600;font-size:18px}#pedale [data-halt=gas]{height:124px;min-width:92px}#pedale [data-tipp=hupe]{height:56px;min-width:70px;font-size:16px}
+#pedale .fahrt{display:none}[data-modus=rad] #pedale .fahrt,[data-modus=auto] #pedale .fahrt{display:block}[data-modus=rad] #pedale .lauf,[data-modus=auto] #pedale .lauf{display:none}
+.finger #arten{top:14px;bottom:auto;right:14px}.finger #arten button{min-height:46px;touch-action:none}.finger #fahrt{top:70px;bottom:auto;right:22px}.finger #bps{top:138px}
+.finger #plan{top:74px;bottom:auto;left:14px}.finger #plan.klein{--b:170px}.finger #hinweis{transform:translateX(-50%);bottom:34px;background:#f6c400;color:#111;font-weight:600;min-height:52px;pointer-events:auto;touch-action:none}
+.finger #tasten .zeile{grid-template-columns:1fr 200px}.finger #tasten .ohne,.finger #tasten kbd.t,.finger #tasten kbd.p,.finger .kopf{display:none}.finger #tasten kbd.f{display:inline-block}
+.finger .zeile button:not(.schalter){width:48px;height:44px}.finger #zoom button{width:50px;height:50px}.finger #spalte{max-height:100%;overflow:auto}
+@media(max-height:520px){#menue,.waehlt #menue{padding:12px 16px;gap:16px}#spalte{max-height:calc(100vh - 24px);overflow:auto;width:230px}.waehlt #spalte{width:190px}.tafel{padding:8px;margin-bottom:14px}h1,.waehlt h1{font-size:22px}#wahl span,#kartenfeld p{display:none}.tafel p{font-size:14px}#liste button{padding:9px 14px;font-size:18px}.seite,.waehlt .breit{height:calc(100vh - 24px);max-height:calc(100vh - 24px);padding:12px 14px}h2{font-size:22px}
+.finger #plan{--b:130px;top:66px}.finger #plan.klein{--b:120px}#strasse{font-size:16px}.finger #fahrt b{font-size:36px}.finger #pedale button{height:66px;min-width:70px}.finger #pedale [data-halt=gas]{height:92px}#oben button{padding:0 10px}#rechts{min-width:200px}}
+@media(max-width:820px){.finger #arten{top:68px;flex-direction:column;align-items:flex-end}.finger #fahrt{top:230px}.finger #bps{top:300px}.waehlt #menue{overflow:auto}#wahlfeld{flex-direction:column}.breit{flex:none;width:100%;height:auto!important;max-height:none!important}#kartenfeld{flex:none;height:62vw}#kartenfeld p{display:none}#rechts{max-width:none}}
+@media(max-width:820px) and (max-height:520px){#menue{flex-wrap:nowrap}.finger #arten{top:14px;flex-direction:row}.finger #arten button,.finger #oben button{padding:0 8px;font-size:14px}.finger #fahrt{top:64px}#wahlfeld{flex-direction:row}.waehlt .breit{width:auto;flex:1;height:calc(100vh - 24px)!important}#kartenfeld{flex:1.35;height:auto}#menue #spalte{width:180px}}

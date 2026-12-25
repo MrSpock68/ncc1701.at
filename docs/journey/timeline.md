@@ -59,3 +59,7 @@ Nachmittags tauscht der Saturn-Knopf sein „Play Saturn“ gegen wechselnde Fun
 
 ### Mittwoch, 23. Dezember – Heimweh
 Ein zweiter Knopf führt ohne Weltraumschlacht direkt ins Katzenlevel des Spiels: „Ich hab Heimweh!“
+
+### Freitag, 25. Dezember – Landgang
+Ein dritter Knopf führt nach Ratingen: „Dumeklemmer“ ist eine begehbare 3D-Stadt für PC, Tablet und Handy, noch in Entwicklung.
+Bericht: [Meilenstein 8](meilensteine/h08_landgang.md).

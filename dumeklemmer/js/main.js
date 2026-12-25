@@ -1,0 +1,90 @@
+import * as THREE from 'three';
+import { Welt } from './welt.js';
+import { Spieler, ART } from './spieler.js';
+import { Eingabe } from './eingabe.js';
+import { Karte } from './karte.js';
+import { Ton } from './ton.js';
+import { Menue } from './menue.js';
+import { Startwahl } from './start.js';
+import { Finger } from './finger.js';
+
+const $ = (i) => document.getElementById(i), balken = (v) => { $('balken').style.width = v * 100 + '%'; };
+async function los() {
+  const flaeche = $('bild'), r = new THREE.WebGLRenderer({ canvas: flaeche, antialias: true, powerPreference: 'high-performance' });
+  r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.05;
+  const szene = new THREE.Scene(), kamera = new THREE.PerspectiveCamera(62, 1, .3, 5000), dunst = '#c3d3dc', SONNE = new THREE.Vector3(-.55, .62, .5).normalize(); szene.fog = new THREE.Fog(dunst, 350, 1500);
+  szene.add(new THREE.HemisphereLight('#cfe3f5', '#9a9a7c', 2.1)); const sonne = new THREE.DirectionalLight('#fff0d2', 2.5); sonne.castShadow = true; Object.assign(sonne.shadow.camera, { near: 1, far: 420 }); sonne.shadow.bias = -.0006; sonne.shadow.normalBias = .06; szene.add(sonne, sonne.target);
+  const himmel = new THREE.Mesh(new THREE.SphereGeometry(4000, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { s: { value: SONNE }, d: { value: new THREE.Color(dunst) }, t: { value: 0 } },
+    vertexShader: 'varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `varying vec3 v;uniform vec3 s,d;uniform float t;float z(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(z(i),z(i+vec2(1,0)),f.x),mix(z(i+vec2(0,1)),z(i+vec2(1,1)),f.x),f.y);}
+    void main(){vec3 r=normalize(v);float h=max(r.y,0.);vec3 c=mix(d,vec3(.13,.32,.66),pow(smoothstep(0.,.75,h),.62));vec2 p=r.xz/(h+.12)*1.5+t*.004;float w=n(p)*.5+n(p*2.1)*.27+n(p*4.3)*.15+n(p*8.7)*.08;c=mix(c,vec3(.95,.96,.97),smoothstep(.5,.78,w)*smoothstep(.03,.25,h)*.85);float q=max(dot(r,s),0.);c+=vec3(1.,.85,.6)*(pow(q,900.)*3.+pow(q,12.)*.16);gl_FragColor=vec4(c,1.);#include <colorspace_fragment>
+    }`.replace('#include', '\n#include') })); himmel.frustumCulled = false; himmel.renderOrder = -3; szene.add(himmel);
+  const groesse = () => { r.setSize(innerWidth, innerHeight, false); kamera.aspect = innerWidth / innerHeight; kamera.updateProjectionMatrix(); }; addEventListener('resize', groesse); groesse();
+
+  const welt = new Welt(szene); await welt.laden(balken); const karte = new Karte(welt, $('karte'), $('mini')), sp = new Spieler(szene, welt, kamera), ein = new Eingabe(flaeche), ton = new Ton(); let S = 85; const Q = { sparsam: [1, 0, 60, 90, 260], niedrig: [.8, 1024, 60, 120, 350], mittel: [1.25, 2048, 85, 190, 520], hoch: [2, 4096, 120, 320, 900], ultra: [2, 4096, 150, 600, 1500] };
+  const hin = (x, z, w, name, bahn) => { sp.setze(x, z, w, bahn); if (name) melde(name); }; let mt; function melde(t) { $('meldung').textContent = t; $('meldung').classList.add('an'); clearTimeout(mt); mt = setTimeout(() => $('meldung').classList.remove('an'), 2600); }
+  const strasse = (x, z) => { const n = karte.naechster(x, z, 3); reise(n.x, n.z, n.r, n.name); }, zurueck = () => { const n = karte.naechster(sp.p.x, sp.p.z, 3, false, sp.art === 'auto' ? 9 : 7); reise(n.x, n.z, n.r, n.name); }; // zu Fuß und mit dem Rad nie auf die Autobahn
+  // Weiter Sprung: erst die Umgebung laden, dann loslassen
+  const NUR_AUTO = 'Auf die Autobahn geht es nur mit dem Auto'; let bahnMeldung = -1e9;
+  let unterwegs = null; const reise = (x, z, w, name) => { if (!welt.inStadt(x, z)) return melde('Da endet die Karte'); const n = karte.naechster(x, z, 3), bahn = n.rang >= 8 && n.q < 3; if (bahn && sp.art !== 'auto') { sp.wechsel('auto', true); hinweis(); } if (welt.bereit(x, z, 620) === 1) return hin(x, z, w, name, bahn); unterwegs = { x, z, w, name, bahn }; $('reiseziel').textContent = name || 'Ratingen'; document.body.classList.add('reist'); };
+  let basis = 1, teil = 1; const mess = { n: 0, t: 0, vor: 0, sperre: 0 };
+  // Ruckelt es, sinkt die Auflösung stufenweise; bringt das nichts, geht sie wieder hoch
+  const anpassen = (dt, n) => {
+    if (!menue.o.anpassen || menue.offen || karte.offen || unterwegs || dt > .5) { mess.n = mess.t = mess.vor = 0; if (!menue.o.anpassen && teil < 1) { teil = 1; r.setPixelRatio(basis); } return; }
+    mess.n++; mess.t += dt; if (mess.t < 1.5) return; const f = mess.n / mess.t, alt = teil; mess.n = mess.t = 0;
+    if (mess.vor && f < mess.vor * 1.05) { teil = Math.min(1, teil / .82); mess.sperre = n + 45000; mess.vor = 0; } else if (f < 32 && teil > .5 && n > mess.sperre) { mess.vor = f; teil = Math.max(.5, teil * .82); } else { mess.vor = 0; if (f > 52 && teil < 1 && n > mess.sperre) { teil = Math.min(1, teil * 1.12); mess.sperre = n + 12000; } }
+    if (teil !== alt) r.setPixelRatio(basis * teil);
+  };
+  const anwenden = (o, k) => {
+    if (!k || k === 'qualitaet') { const [px, sch, um, nah, mit] = Q[o.qualitaet] ?? Q.hoch; S = um; basis = px < 1 ? px : Math.min(devicePixelRatio, px); teil = 1; r.setPixelRatio(basis); groesse(); sonne.castShadow = sch > 0; sonne.shadow.mapSize.set(sch || 1024, sch || 1024); sonne.shadow.map?.dispose(); sonne.shadow.map = null; Object.assign(sonne.shadow.camera, { left: -S, right: S, top: S, bottom: -S }); sonne.shadow.camera.updateProjectionMatrix(); welt.stufen = [nah, mit]; }
+    welt.weite = o.weite * 1000; szene.fog.near = welt.weite * .3; szene.fog.far = welt.weite * 1.05; sp.feld = o.feld; sp.hilfe = o.lenkhilfe; ton.stelle(o.laut / 100); ein.empf = [o.maus / 100, o.stick / 100, o.umkehr ? -1 : 1]; $('plan').className = o.plan; $('bps').hidden = !o.bps;
+  };
+  const wahl = new Startwahl(welt.d, (x, z, w, n) => { menue.lief = true; anfangen(); reise(x, z, w, n); }, (x, z) => karte.naechster(x, z, 3));
+  const chip = (() => { const g = r.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'), n = String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)); return (n.match(/ANGLE \([^,]+, (.+?)(?: \(0x| Direct3D|, |\))/)?.[1] ?? n).slice(0, 60); })();
+  ein.finger = new Finger(flaeche, ein); const mobil = matchMedia('(hover:none) and (pointer:coarse)').matches; // Vorgaben je nach Gerät, solange nichts eingestellt ist
+  const vorgabe = mobil ? { qualitaet: 'sparsam', weite: .8, plan: 'klein' } : /Intel|Radeon\(TM\) Graphics|Vega/i.test(chip) ? { qualitaet: 'mittel', weite: 1 } : {};
+  const menue = new Menue({ vorgabe, startwahl: () => wahl.zeichne(), weiter: () => (menue.lief ? anfangen() : menue.zeige('start')), karte: () => (menue.lief ? (anfangen(false), karteAuf()) : menue.zeige('start')), geaendert: anwenden }); menue.karte = chip; menue.baue(); anwenden(menue.o);
+  { const t = welt.d.teile[Math.floor(Math.random() * welt.d.teile.length)]; hin(t[1], t[2], t[3]); } // Hintergrund fürs Menü: jedes Mal ein anderer Stadtteil
+  karte.ziel = (x, z) => { karteZu(); strasse(x, z); };
+  const karteZu = () => { karte.offen = false; document.body.classList.remove('kartenmodus'); }, art = (a) => { if (a !== 'auto' && welt.bahn(sp.p.x, sp.p.z, sp.p.y)) return melde('Hier bleibst du besser im Auto'); sp.wechsel(a); hinweis(); };
+  let gezaehlt = false; const vollbild = () => { if (document.fullscreenEnabled && !document.fullscreenElement) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); };
+  document.addEventListener('visibilitychange', () => { if (document.hidden && !menue.offen && !unterwegs) { if (karte.offen) karteZu(); pause(); } ton.ruhe(document.hidden); });
+  flaeche.addEventListener('webglcontextlost', () => { pause(); $('fehler').textContent = 'Das Gerät hat die Grafik beendet. Bitte die Seite neu laden.'; });
+  const anfangen = (maus = true) => { ton.start(); menue.schliessen(); $('m-weiter').hidden = $('m-karte').hidden = false; $('m-weiter').textContent = 'Weiter'; $('m-start').textContent = 'Neuer Startort'; if (maus && !ein.modus) ein.fangen(flaeche); if (ein.modus === 'finger') vollbild(); if (!gezaehlt) { gezaehlt = true; dispatchEvent(new Event('spielstart')); } }, pause = () => { ein.finger.weg(); document.exitPointerLock?.(); menue.oeffnen($('strasse').textContent); };
+  const karteAuf = () => { ein.finger.weg(); karte.oeffnen(sp); document.body.classList.add('kartenmodus'); document.exitPointerLock?.(); };
+  document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && !menue.offen && !karte.offen) pause(); }); // Esc gibt zuerst die Maus frei
+  $('orte').append(...welt.d.orte.map(([n, x, z, w]) => { const b = document.createElement('button'); b.textContent = n; b.onclick = () => { karteZu(); reise(x, z, w, n); b.blur(); }; return b; })); $('zuknopf').onclick = karteZu;
+  for (const b of document.querySelectorAll('[data-art]')) b.onclick = () => { art(b.dataset.art); b.blur(); };
+  $('hinweis').onclick = () => ein.neu.add('ein');
+  let hinAlt = ''; function hinweis() {
+    document.body.dataset.modus = sp.art;
+    for (const b of document.querySelectorAll('[data-art]')) b.setAttribute('aria-pressed', b.dataset.art === sp.art);
+    const n = sp.nah(), t = sp.art === 'fuss' ? { rad: 'Aufsteigen', auto: 'Einsteigen' }[n] ?? '' : Math.abs(sp.tempo) < 4 ? (sp.art === 'auto' ? 'Aussteigen' : 'Absteigen') : ''; if (t !== hinAlt) { hinAlt = t; $('hinweis').hidden = !t; if (t) $('hinweistext').textContent = t; }
+  }
+
+  let wo = 0, planTakt = false, bilder = 0, zeit = 0; function woBinIch() {
+    const { x, z } = sp.p, n = karte.naechster(x, z, 0), s = karte.naechster(x, z, 0, true); sp.wegR = n.rang >= 3 ? n.r : undefined; sp.aufWeg = n.q < (n.rang >= 8 ? 8 : n.rang >= 5 ? 5.5 : 4.2); const nah = s.q < 22 ? s.name : ''; if ($('strasse').textContent !== (nah || 'Ratingen')) $('strasse').textContent = nah || 'Ratingen'; hinweis(); 
+    let a = null, q = 26; for (const e of welt.offen.values()) for (const h of e.adr) { const l = Math.hypot(h[0] - x, h[1] - z); if (l < q) { q = l; a = h; } } $('haus').textContent = a ? (a[2] && a[2] !== nah ? a[2] + ' ' : 'Hausnummer ') + a[3] : '';
+  }
+  const bild = (dt) => {
+    const e = ein.lies(), neu = e.neu;
+    const still = () => { neu.clear(); for (const k of ['x', 'y', 'gas', 'bremse', 'bx', 'by', 'sx', 'sy', 'rad', 'hand']) e[k] = 0; };
+    if (unterwegs) { const u = unterwegs, f = welt.bereit(u.x, u.z, 620); $('reisebalken').style.width = f * 100 + '%'; still(); neu.clear(); welt.schritt(u.x, u.z, 30); if (f === 1) { unterwegs = null; hin(u.x, u.z, u.w, u.name, u.bahn); document.body.classList.remove('reist'); } return; }
+    if (menue.offen) { menue.steuern(neu); still(); if (!menue.lief) e.bx = -dt * .05; }
+    else if (karte.offen) { karte.steuern(dt, e); if (neu.has('karte') || neu.has('zurueck')) karteZu(); still(); }
+    else {
+      if (neu.has('karte')) karteAuf(); if (neu.has('pause') || (neu.has('zurueck') && !ein.pad)) pause(); if (neu.has('steuerung')) { pause(); menue.zeige('steuerung'); }
+      const A = Object.keys(ART), i = A.indexOf(sp.art); if (neu.has('ein')) { const g = sp.ein(); if (g === 'bahn') melde('Hier bleibst du besser im Auto'); else if (!g && sp.art !== 'fuss') melde(Math.abs(sp.tempo) > 4 ? 'Erst langsamer werden' : 'Hier ist kein Platz zum Aussteigen'); hinweis(); } if (neu.has('wechsel')) art(A[(i + 1) % 3]); if (neu.has('davor')) art(A[(i + 2) % 3]); for (const a of A) if (neu.has(a)) art(a);
+      if (sp.grenze) { sp.grenze = false; melde('Hier endet Ratingen'); } if (neu.has('strasse')) zurueck();
+      if (sp.amRand) { if (sp.amRand === 'tief') zurueck(); if (performance.now() - bahnMeldung > 4000) { bahnMeldung = performance.now(); melde(NUR_AUTO); } sp.amRand = null; } if (neu.has('hupe')) ton.signal(sp.art); if (neu.has('ton')) melde(ton.schalter() ? 'Ton an' : 'Ton aus');
+    }
+    welt.schritt(sp.p.x, sp.p.z, menue.offen || karte.offen ? 12 : 4); if (!karte.offen && !(menue.offen && menue.lief)) sp.schritt(dt, e); ton.schritt(menue.offen ? 0 : dt, menue.offen ? { tempo: 0, art: 'fuss' } : sp, e); if ((wo -= dt) < 0) { wo = Math.abs(sp.tempo) > 12 ? .1 : .2; woBinIch(); }
+    const t = 2 * S / sonne.shadow.mapSize.x, m = (v) => Math.round(v / t / 8) * t * 8; sonne.target.position.set(m(sp.p.x), sp.p.y, m(sp.p.z)); sonne.position.copy(sonne.target.position).addScaledVector(SONNE, 200); himmel.position.copy(kamera.position); himmel.material.uniforms.t.value += dt;
+    $('tempo').textContent = Math.round(Math.abs(sp.tempo) * 3.6); if (karte.offen) karte.zeichne(sp); else { r.render(szene, kamera); if (menue.o.plan !== 'aus' && (planTakt = !planTakt)) karte.mini(sp, menue.o.drehen); }
+    if (!$('bps').hidden && (bilder++, zeit += dt) > .5) { $('bps').textContent = Math.round(bilder / zeit) + ' Bilder/s'; bilder = zeit = 0; }
+  };
+  for (let i = 0; i < 6000 && welt.bereit(sp.p.x, sp.p.z, 620) < 1; i++) { welt.schritt(sp.p.x, sp.p.z); balken(.8 + .2 * welt.bereit(sp.p.x, sp.p.z, 620)); await new Promise((q) => setTimeout(q, 4)); }
+  let alt = performance.now(); r.setAnimationLoop((n) => { const dt = Math.min(.05, Math.max(.001, (n - alt) / 1000)); anpassen((n - alt) / 1000, n); alt = n; bild(dt); });
+  document.body.classList.add('bereit'); for (const b of $('liste').children) b.disabled = false; $('m-weiter').hidden = true; $('m-karte').hidden = true; menue.zeige('start'); hin(sp.p.x, sp.p.z, sp.richtung); window.spiel = { wahl, reise, menue, pause, loop: bild, welt, sp, karte, r, ein, art, hin, kamera, szene, anfangen };
+}
+los().catch((e) => { console.error(e); $('m-weiter').textContent = 'Geht leider nicht'; $('fehler').textContent = location.protocol === 'file:' ? 'Bitte über einen Webserver öffnen, nicht als Datei. Unter Windows startet „starten.ps1“ einen.' : 'Die Welt ließ sich nicht laden: ' + e.message; });

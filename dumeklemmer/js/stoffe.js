@@ -1,0 +1,112 @@
+// Gemeinsame Materialien und gemalte Texturen.
+import * as THREE from 'three';
+
+const RAUSCHEN = `
+float zuf(vec2 p){p=mod(p,509.);p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float rau(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(zuf(i),zuf(i+vec2(1,0)),f.x),mix(zuf(i+vec2(0,1)),zuf(i+vec2(1,1)),f.x),f.y);}
+float korn(vec2 p){return rau(mat2(.8,.6,-.6,.8)*p)*.5+rau(mat2(.28,.96,-.96,.28)*p*2.17+7.3)*.5;}`;
+
+function mitKoernung(m, koernung, vor = '') {
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWelt;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWelt=(modelMatrix*vec4(position,1.)).xyz;');
+    if (vor) s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + vor);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWelt;' + RAUSCHEN)
+      .replace('#include <color_fragment>', '#include <color_fragment>\nfloat nah=1.-smoothstep(20.,140.,distance(vWelt,cameraPosition));\n' + koernung);
+  };
+  return m;
+}
+
+export function bodenStoff(bild) {
+  return mitKoernung(new THREE.MeshLambertMaterial({ map: bild }), `
+    float gr=rau(vWelt.xz*.035)*.6+rau(vWelt.xz*.17)*.4;
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.6,.1))),.14)*(.86+.36*gr);
+    float fein=korn(vWelt.xz*2.3)*.5+korn(vWelt.xz*11.)*.5;
+    diffuseColor.rgb*=1.+nah*(fein-.5)*.6;`);
+}
+const ASPHALT = `
+    diffuseColor.rgb*=.93+.14*rau(vWelt.xz*.4);
+    diffuseColor.rgb*=1.+nah*(korn(vWelt.xz*24.)-.5)*.3;`;
+// Die Straße rückt in der Tiefe 6 % auf die Kamera zu, ohne auf dem Bild zu wandern: So sticht kein Gras durch die Fahrbahn.
+export const wegStoff = mitKoernung(new THREE.MeshLambertMaterial({ vertexColors: true, depthWrite: false }), ASPHALT, 'gl_Position=projectionMatrix*vec4(mvPosition.xyz*.94,1.);');
+export const deckStoff = mitKoernung(new THREE.MeshLambertMaterial({ vertexColors: true }), ASPHALT);
+// Schalungsbeton: Bretterlagen, Fugen alle 6 m, Wasserläufe
+export const betonStoff = mitKoernung(new THREE.MeshLambertMaterial({ vertexColors: true }), `
+    float quer=vWelt.x+vWelt.z,lage=floor(vWelt.y*4.);
+    diffuseColor.rgb*=.86+.2*rau(vec2(quer*.35+lage*7.,lage))+.08*rau(vec2(quer*3.,vWelt.y*22.))*nah;
+    diffuseColor.rgb*=1.-nah*.22*smoothstep(.9,1.,fract(vWelt.y*4.));
+    diffuseColor.rgb*=1.-.2*smoothstep(.55,.9,rau(vec2(quer*1.3,vWelt.y*.12)));
+    diffuseColor.rgb*=1.-.35*smoothstep(.985,1.,fract(quer/6.));`);
+betonStoff.customProgramCacheKey = () => 'beton'; wegStoff.customProgramCacheKey = () => 'weg'; deckStoff.customProgramCacheKey = () => 'deck';
+export const glattStoff = new THREE.MeshLambertMaterial({ vertexColors: true });
+export const dachStoff = mitKoernung(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), `
+    float reihe=fract(vWelt.y*5.);
+    diffuseColor.rgb*=1.-nah*.28*smoothstep(.72,1.,reihe);
+    diffuseColor.rgb*=.92+.16*rau(vWelt.xz*1.7+vWelt.y);`);
+export const baumStoff = new THREE.MeshLambertMaterial({ vertexColors: true });
+
+// Fassade: 4 × 4 Felder mit Fenstern. Alpha = 1 heißt "eigene Farbe behalten", 0 = mit der Hausfarbe einfärben.
+function fassade() {
+  const N = 1024, Z = N / 4, mach = () => { const k = document.createElement('canvas'); k.width = k.height = N; return k.getContext('2d', { willReadFrequently: true }); };
+  const f = mach(), m = mach(); let saat = 7; const r = () => (saat = saat * 16807 % 2147483647) / 2147483647;
+  f.fillStyle = '#ececec'; f.fillRect(0, 0, N, N); m.fillStyle = '#000'; m.fillRect(0, 0, N, N);
+  for (let i = 0; i < 9000; i++) { f.fillStyle = r() < .5 ? 'rgba(255,255,255,.10)' : 'rgba(0,0,0,.05)'; f.fillRect(r() * N, r() * N, 2 + r() * 5, 2 + r() * 3); }
+  for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+    const breit = (x + y * 3) % 5 === 0, b = Z * (breit ? .52 : .38), h = Z * .46, x0 = x * Z + (Z - b) / 2, y0 = y * Z + Z * .2;
+    f.fillStyle = 'rgba(0,0,0,.16)'; f.fillRect(x0 - 5, y0 - 6, b + 10, h + 10);
+    m.fillStyle = '#fff'; m.fillRect(x0, y0, b, h); m.fillRect(x0 - 8, y0 + h, b + 16, 9);
+    f.fillStyle = '#f4f3ee'; f.fillRect(x0, y0, b, h); f.fillStyle = '#c9c6be'; f.fillRect(x0 - 8, y0 + h, b + 16, 9);
+    const teile = breit ? 3 : 2;
+    for (let i = 0; i < teile; i++) {
+      const gx = x0 + 7 + i * (b - 7) / teile, gb = (b - 7) / teile - 7, g = f.createLinearGradient(gx, y0, gx + gb, y0 + h);
+      g.addColorStop(0, '#6f8a9c'); g.addColorStop(.45, '#33434f'); g.addColorStop(1, '#1f2a33'); f.fillStyle = g; f.fillRect(gx, y0 + 7, gb, h - 14);
+      if (r() < .55) { f.fillStyle = 'rgba(240,236,224,.55)'; f.fillRect(gx, y0 + 7, gb, (h - 14) * (.15 + r() * .35)); }
+    }
+  }
+  const a = f.getImageData(0, 0, N, N).data, b = m.getImageData(0, 0, N, N).data, d = new Uint8Array(N * N * 4);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const q = (y * N + x) * 4, z = ((N - 1 - y) * N + x) * 4; d[z] = a[q]; d[z + 1] = a[q + 1]; d[z + 2] = a[q + 2]; d[z + 3] = b[q];
+  }
+  const t = new THREE.DataTexture(d, N, N); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
+  return t;
+}
+export const wandStoff = new THREE.MeshLambertMaterial({ vertexColors: true, map: fassade() });
+wandStoff.onBeforeCompile = (s) => {
+  s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'vec4 fas=texture2D(map,vMapUv);')
+    .replace('#include <color_fragment>', 'diffuseColor.rgb*=mix(fas.rgb*vColor.rgb,fas.rgb,fas.a);');
+};
+
+export function nummernStoff(zeichen) {
+  const l = document.createElement('canvas'), n = zeichen.length; l.width = n * 40; l.height = 64; const g = l.getContext('2d'); g.fillStyle = '#1d3f8c'; g.fillRect(0, 0, l.width, 64); g.fillStyle = '#fff'; g.font = '700 50px Bahnschrift, "DIN Alternate", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; [...zeichen].forEach((z, i) => g.fillText(z, i * 40 + 20, 35, 36));
+  const t = new THREE.CanvasTexture(l); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return new THREE.MeshLambertMaterial({ map: t });
+}
+const schilder = new Map();
+/** Schild aus Text; liefert {stoff, b, h} in Metern. art: strasse | ort | halt */
+export function schild(art, zeilen) {
+  const k = art + '|' + zeilen.join('|'); if (schilder.has(k)) return schilder.get(k);
+  const l = document.createElement('canvas'), g = l.getContext('2d'); let b, h;
+  if (art === 'strasse') {
+    g.font = '600 44px Bahnschrift, "DIN Alternate", Arial, sans-serif'; const w = Math.min(g.measureText(zeilen[0]).width + 44, 900);
+    l.width = w; l.height = 72; g.font = '600 44px Bahnschrift, "DIN Alternate", Arial, sans-serif';
+    g.fillStyle = '#fff'; g.fillRect(0, 0, w, 72); g.fillStyle = '#1d3f8c'; g.fillRect(4, 4, w - 8, 64);
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(zeilen[0], w / 2, 38, w - 30); h = .3; b = h * w / 72;
+  } else if (art === 'haltname') {
+    const f = '600 40px Bahnschrift, "DIN Alternate", Arial, sans-serif'; g.font = f; const w = Math.min(g.measureText(zeilen[0]).width + 36, 700); l.width = w; l.height = 64; g.font = f;
+    g.fillStyle = '#fff'; g.fillRect(0, 0, w, 64); g.strokeStyle = '#127a3c'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, 58); g.fillStyle = '#111'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(zeilen[0], w / 2, 34, w - 24); h = .2; b = h * w / 64;
+  } else if (art === 'maxh') { // Zeichen 265, zulässige Höhe
+    l.width = l.height = 256; g.fillStyle = '#c1121c'; g.beginPath(); g.arc(128, 128, 126, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(128, 128, 96, 0, 7); g.fill(); g.fillStyle = '#111'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '700 62px Bahnschrift, "DIN Alternate", Arial, sans-serif'; g.fillText(zeilen[0], 128, 132, 170); for (const s of [1, -1]) { g.beginPath(); g.moveTo(128 - 24, 128 - s * 88); g.lineTo(128 + 24, 128 - s * 88); g.lineTo(128, 128 - s * 50); g.fill(); } b = h = .62;
+  } else if (art === 'ort') {
+    l.width = 512; l.height = 330; g.fillStyle = '#111'; g.fillRect(0, 0, 512, 330); g.fillStyle = '#f6c400'; g.fillRect(9, 9, 494, 312);
+    g.fillStyle = '#111'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '700 92px Bahnschrift, "DIN Alternate", Arial, sans-serif'; g.fillText(zeilen[0], 256, zeilen[1] ? 125 : 165, 460);
+    if (zeilen[1]) { g.font = '500 48px Bahnschrift, "DIN Alternate", Arial, sans-serif'; g.fillText(zeilen[1], 256, 235, 460); } b = 1.5; h = .97;
+  } else {
+    // Haltestellenschild (Zeichen 224): rund, gelb mit grünem Rand und grünem H
+    l.width = l.height = 256; g.fillStyle = '#127a3c'; g.beginPath(); g.arc(128, 128, 126, 0, 7); g.fill(); g.fillStyle = '#f6d400'; g.beginPath(); g.arc(128, 128, 104, 0, 7); g.fill();
+    g.fillStyle = '#127a3c'; g.font = '800 170px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('H', 128, 138); b = h = .52;
+  }
+  const t = new THREE.CanvasTexture(l); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  const e = { stoff: new THREE.MeshLambertMaterial({ map: t, alphaTest: art === 'halt' || art === 'maxh' ? .5 : 0 }), b, h }; schilder.set(k, e); return e;
+}

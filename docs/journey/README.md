@@ -19,6 +19,7 @@ langen, gemütlichen Chat – meistens spätabends, in kleinen Schritten.
 | h05 | [Erste Kontakte](meilensteine/h05_erste-kontakte.md) | Play-Knopf, Besucherzähler, Datenschutzseite |
 | h06 | [Logbuch an Bord](meilensteine/h06_logbuch-an-bord.md) | Dieses Making-of, Saturn-Knopf mit wechselnden Funksprüchen |
 | h07 | [Heimweh](meilensteine/h07_heimweh.md) | Zweiter Knopf: im Spiel direkt nach Hause zur Katze |
+| h08 | [Landgang](meilensteine/h08_landgang.md) | Dritter Knopf: Dumeklemmer, eine begehbare 3D-Stadt unter `/dumeklemmer/` |
 
 ## Inhalt dieses Verzeichnisses
 

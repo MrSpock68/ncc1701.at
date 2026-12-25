@@ -1,0 +1,325 @@
+// Gelände, Kacheln nachladen, Straßen, Bäume, Schilder, Hindernisse.
+import * as THREE from 'three';
+import { Bau, farbe } from './bau.js';
+import { haus, hausEcht, ZIFFERN } from './haus.js';
+import * as S from './stoffe.js';
+
+const ZELLE = 16;
+const F = Object.fromEntries(Object.entries({ asphalt: '#63656a', pflaster: '#8d8880', erde: '#8c7a5c', schotter: '#77706a', gehweg: '#a5a29b', wasser: '#4f7d8c', strich: '#e9e9e4', baustelle: '#a88d66',
+  beton: '#a9a79f', gelaender: '#70777c', planke: '#b4babd', laerm: '#8fa8bc', laerm2: '#7f9ab0', schiene: '#4c4642', hecke: '#4c6b35', mauer: '#99948a', zaun: '#8b7355', mast: '#888d90', holz: '#80603f', gelb: '#f2c400', rot: '#c22f2a', gruen: '#2f9e55', dunkel: '#24282b' }).map(([k, v]) => [k, farbe(v)]));
+const RANG = { motorway: 9, motorway_link: 8, trunk: 8, primary: 7, secondary: 6, tertiary: 5, unclassified: 4, residential: 4, living_street: 4, pedestrian: 3, service: 3, track: 2, cycleway: 2, construction: 1 };
+
+function baumform(stufe, art) { // art: 0 Laubbaum, 1 Nadelbaum, 2 Busch
+  const nadel = art === 1, teile = [], saat = art === 2 ? 5 : nadel ? 3 : 1;
+  const dazu = (g, f, fu, sx, sy, sz, y, x = 0, z = 0) => {
+    g = g.index ? g.toNonIndexed() : g; const p = g.attributes.position, c = []; let lo = 1e9, hi = -1e9;
+    for (let i = 0; i < p.count; i++) {
+      const a = p.getX(i), b = p.getY(i), d = p.getZ(i), w = nadel || f === F.holz ? 1 : 1 + .16 * Math.sin(a * 7.3 + saat) * Math.cos(b * 6.1 + d * 5.7);
+      p.setXYZ(i, a * w * sx + x, b * w * sy + y, d * w * sz + z); lo = Math.min(lo, p.getY(i)); hi = Math.max(hi, p.getY(i));
+    }
+    for (let i = 0; i < p.count; i++) { const t = (p.getY(i) - lo) / (hi - lo); for (let k = 0; k < 3; k++) c.push(fu[k] + (f[k] - fu[k]) * t); }
+    const n = []; for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3((p.getX(i) - x) / sx, (p.getY(i) - y) / sy + .15, (p.getZ(i) - z) / sz).normalize(); n.push(v.x, v.y, v.z); }
+    teile.push([Array.from(p.array), n, c]);
+  };
+  const L = farbe('#8aa845'), D = farbe('#3f5c28'), N = farbe('#56774a'), ND = farbe('#24402c');
+  if (stufe < 2 && art !== 2) dazu(new THREE.CylinderGeometry(.55, 1, 1, stufe ? 4 : 6, 1, true), F.holz, farbe('#4a3a2c'), .021, .5, .021, .25);
+  if (art === 2) { const B = farbe('#7d9a42'), C = farbe('#33491f'); if (stufe === 0) for (const [x, y, z, r] of [[0, .42, 0, .5], [.34, .3, .12, .36], [-.3, .28, -.2, .38], [.05, .26, -.36, .34]]) dazu(new THREE.IcosahedronGeometry(1, 1), B, C, r, r * .95, r, y, x, z); else dazu(new THREE.IcosahedronGeometry(1, 0), B, C, .62, .5, .62, .36); }
+  else if (nadel) { const n = stufe === 0 ? 3 : stufe === 1 ? 2 : 1; for (let i = 0; i < n; i++) dazu(new THREE.ConeGeometry(1, 1, stufe === 0 ? 8 : 5, 1, true), N, ND, .19 - i * .045, .8 / n + .16, .19 - i * .045, .16 + .8 * (i + .5) / n); }
+  else if (stufe === 0) { dazu(new THREE.IcosahedronGeometry(1, 1), L, D, .24, .27, .24, .64); dazu(new THREE.IcosahedronGeometry(1, 1), L, D, .17, .17, .17, .52, .15, .06); dazu(new THREE.IcosahedronGeometry(1, 1), L, D, .16, .18, .16, .57, -.13, -.1); }
+  else dazu(new THREE.IcosahedronGeometry(1, 0), L, D, .29, .36, .29, .62);
+  const g = new THREE.BufferGeometry(); ['position', 'normal', 'color'].forEach((k, i) => g.setAttribute(k, new THREE.Float32BufferAttribute(teile.flatMap((t) => t[i]), 3)));
+  return g;
+}
+
+const NUMMER = S.nummernStoff(ZIFFERN);
+
+export class Welt {
+  constructor(szene) { this.szene = szene; this.zellen = new Map(); this.offen = new Map(); this.reihe = []; this.laedt = 0; this.weite = 1400; this.stufen = [320, 900]; this.baeume = [0, 1, 2].map((n) => [0, 1, 2].map((s) => baumform(s, n))); }
+
+  async laden(fortschritt) {
+    const d = this.d = await (await fetch('./welt/welt.json')).json(); fortschritt(.5);
+    // Grobe Höhen für die ganze Stadt, die feinen kommen mit den Kacheln
+    const roh = atob(d.hoehen), H = this.H = new Float32Array(d.gx * d.gz), G = d.grob, cx = (d.gx - 1) / G + 1, w = (i, j) => { const q = (j * cx + i) * 2; return (roh.charCodeAt(q) | roh.charCodeAt(q + 1) << 8) / 100; }; d.hoehen = null;
+    for (let j = 0; j < d.gz; j++) { const b = Math.min(j / G | 0, (d.gz - 1) / G - 1), t = j / G - b; for (let i = 0; i < cx - 1; i++) { const l = w(i, b) * (1 - t) + w(i, b + 1) * t, k = w(i + 1, b) * (1 - t) + w(i + 1, b + 1) * t; for (let u = 0; u < G; u++) H[j * d.gx + i * G + u] = l + (k - l) * u / G; if (i === cx - 2) H[j * d.gx + d.gx - 1] = k; } }
+    const lade = new THREE.TextureLoader(), bild = await lade.loadAsync('./welt/boden.jpg'); bild.colorSpace = THREE.SRGBColorSpace; bild.anisotropy = 4; bild.flipY = false; this.bild = bild.image; fortschritt(.7);
+    this.stadt = new Set(d.kacheln); this.bilder = new Map(d.bilder.map((k) => [k, null])); this.lade = lade;
+    const stoff = this.fernStoff = S.bodenStoff(bild), je = this.je = d.kachel / d.raster, n1 = je + 1, voll = n1 * n1, rand = this.rand = []; for (let i = 0; i < je; i++) rand.push(i); for (let i = 0; i < je; i++) rand.push(i * n1 + je); for (let i = je; i > 0; i--) rand.push(je * n1 + i); for (let i = je; i > 0; i--) rand.push(i * n1);
+    // Drei Feinheiten; eine Schürze am Rand verdeckt Fugen zwischen ihnen. Fern bekommt eigene, kleine Netze.
+    this.feinheit = [1, 2].map((s) => this.netzIndex(je, s)); this.boden = [];
+    for (let b = 0; b < d.nz; b++) for (let a = 0; a < d.nx; a++) {
+      const g = this.gelaende(a, b, G, false), m = new THREE.Mesh(g, stoff); m.receiveShadow = true; m.matrixAutoUpdate = false; m.renderOrder = -2; this.szene.add(m);
+      this.boden.push({ m, fern: g, nah: null, k: a + '_' + b, a, b, x: (a + .5) * d.kachel - d.hx, z: (b + .5) * d.kachel - d.hz });
+    }
+    { // Rand: das Gelände läuft flach weiter, damit die Welt nicht abreißt
+      const p = [], no = [], u = [], ix = [], R = 3500, rand = [], n4 = 32 / d.raster;
+      for (let i = 0; i < d.gx; i += n4) rand.push([i, 0, 0, -1]); for (let j = 0; j < d.gz; j += n4) rand.push([d.gx - 1, j, 1, 0]);
+      for (let i = d.gx - 1; i >= 0; i -= n4) rand.push([i, d.gz - 1, 0, 1]); for (let j = d.gz - 1; j >= 0; j -= n4) rand.push([0, j, -1, 0]); rand.push(rand[0]);
+      rand.forEach(([i, j, x, z], q) => { const X = -d.hx + i * d.raster, Z = -d.hz + j * d.raster, h = H[j * d.gx + i], ex = i === 0 ? -1 : i === d.gx - 1 ? 1 : x, ez = j === 0 ? -1 : j === d.gz - 1 ? 1 : z;
+        p.push(X, h, Z, X + ex * R, h, Z + ez * R); no.push(0, 1, 0, 0, 1, 0); const U = i / (d.gx - 1), V = j / (d.gz - 1); u.push(U, V, U, V); if (q) ix.push(q * 2 - 2, q * 2, q * 2 - 1, q * 2 - 1, q * 2, q * 2 + 1); });
+      this.netz(p, no, u, ix, stoff).frustumCulled = false;
+    }
+    fortschritt(.8);
+  }
+  netzIndex(je, s) {
+    const n1 = je + 1, voll = n1 * n1, ix = [], rand = []; for (let i = 0; i < je; i++) rand.push(i); for (let i = 0; i < je; i++) rand.push(i * n1 + je); for (let i = je; i > 0; i--) rand.push(je * n1 + i); for (let i = je; i > 0; i--) rand.push(i * n1);
+    for (let j = 0; j < je; j += s) for (let i = 0; i < je; i += s) { const q = j * n1 + i; ix.push(q, q + n1 * s, q + s, q + s, q + n1 * s, q + n1 * s + s); } for (let i = 0; i < rand.length; i += s) { const k = (i + s) % rand.length; ix.push(rand[i], rand[k], voll + i, rand[k], voll + k, voll + i); }
+    return new THREE.BufferAttribute(new Uint16Array(ix), 1);
+  }
+  /** Geländenetz einer Kachel; s = nur jeder s-te Punkt, eigen = uv auf das Bodenbild der Gruppe statt auf das der Stadt */
+  gelaende(ka, kb, s, eigen) {
+    const { d, H } = this, je = this.je / s, n1 = je + 1, voll = n1 * n1, N = voll + je * 4, p = new Float32Array(N * 3), no = new Float32Array(N * 3), u = new Float32Array(N * 2), h = (a, b) => H[Math.min(Math.max(b, 0), d.gz - 1) * d.gx + Math.min(Math.max(a, 0), d.gx - 1)];
+    const G = d.gruppe, g0 = (ka / G | 0) * G, h0 = (kb / G | 0) * G, gb = Math.min(G, d.nx - g0) * this.je, gh = Math.min(G, d.nz - h0) * this.je;
+    for (let q = 0; q < N; q++) {
+      let i, j; if (q < voll) { i = q % n1; j = q / n1 | 0; } else { const r = q - voll, t = r % je; [i, j] = r < je ? [t, 0] : r < 2 * je ? [je, t] : r < 3 * je ? [je - t, je] : [0, je - t]; }
+      const I = ka * this.je + i * s, J = kb * this.je + j * s, x = h(I - s, J) - h(I + s, J), z = h(I, J - s) - h(I, J + s), y = 2 * d.raster * s, l = Math.hypot(x, y, z);
+      p[q * 3] = -d.hx + I * d.raster; p[q * 3 + 1] = h(I, J) - (q < voll ? 0 : 5); p[q * 3 + 2] = -d.hz + J * d.raster; no[q * 3] = x / l; no[q * 3 + 1] = y / l; no[q * 3 + 2] = z / l;
+      u[q * 2] = eigen ? (I - g0 * this.je) / gb : I / (d.gx - 1); u[q * 2 + 1] = eigen ? (J - h0 * this.je) / gh : J / (d.gz - 1);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(no, 3)); g.setAttribute('uv', new THREE.BufferAttribute(u, 2)); g.setIndex(s === 1 ? this.feinheit[1] : (this.fernIndex ??= this.netzIndex(je, 1))); return g;
+  }
+  /** feine Höhen einer Kachel einsetzen (Format siehe packen() im Konverter) */
+  hoehenEin(k, t) {
+    const [a, b] = k.split('_').map(Number), { d, H, je } = this, r = atob(t); let q = 0, erst = 0;
+    for (let j = 0; j <= je; j++) { let v = erst; for (let i = 0; i <= je; i++) { const c = r.charCodeAt(q++); if (c) v += c - 128; else { v = r.charCodeAt(q) | r.charCodeAt(q + 1) << 8; q += 2; } if (!i) erst = v; H[(b * je + j) * d.gx + a * je + i] = v / 20; } }
+  }
+  inStadt(x, z) { const { d } = this; return this.stadt.has(Math.floor((x + d.hx) / d.kachel) + '_' + Math.floor((z + d.hz) / d.kachel)); }
+  nachbarn(k) { const [a, b] = k.split('_').map(Number), l = []; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) if (i || j) { const n = (a + i) + '_' + (b + j); if (this.stadt.has(n)) l.push(n); } return l; }
+  /** Sind alle Kacheln im Umkreis fertig gebaut? Liefert den Anteil 0..1 */
+  bereit(x, z, r) { let n = 0, f = 0; for (const b of this.boden) if (this.stadt.has(b.k) && Math.hypot(b.x - x, b.z - z) < r) { n++; if (this.offen.get(b.k)?.gruppe) f++; } return n ? f / n : 1; }
+  netz(p, n, u, ix, stoff) {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(ix);
+    const m = new THREE.Mesh(g, stoff); m.receiveShadow = true; m.matrixAutoUpdate = false; m.renderOrder = -2; this.szene.add(m); return m;
+  }
+
+  hoehe(x, z) {
+    const { d, H } = this, u = Math.min(Math.max((x + d.hx) / d.raster, 0), d.gx - 1.001), v = Math.min(Math.max((z + d.hz) / d.raster, 0), d.gz - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, q = j * d.gx + i;
+    return a + b <= 1 ? H[q] + (H[q + 1] - H[q]) * a + (H[q + d.gx] - H[q]) * b : H[q + d.gx + 1] + (H[q + d.gx] - H[q + d.gx + 1]) * (1 - a) + (H[q + 1] - H[q + d.gx + 1]) * (1 - b);
+  }
+  /** Boden unter den Füßen: Gelände oder Brücke, die nicht höher als eine Stufe über y liegt */
+  grund(x, z, y = 1e9) {
+    let h = this.hoehe(x, z);
+    for (const e of this.zellen.get(this.schluessel(x, z)) ?? []) if (e.deck) {
+      const dx = e.bx - e.ax, dz = e.bz - e.az, t = ((x - e.ax) * dx + (z - e.az) * dz) / (dx * dx + dz * dz || 1); if (t < -.02 || t > 1.02) continue;
+      const q = Math.hypot(e.ax + dx * t - x, e.az + dz * t - z), o = e.ah + (e.bh - e.ah) * t; if (q < e.w && o < y + 1.3 && o > h) h = o;
+    }
+    return h;
+  }
+  schluessel(x, z) { return Math.floor(x / ZELLE) * 4096 + Math.floor(z / ZELLE); }
+  eintragen(e, k, rand = 1) {
+    for (let x = Math.floor((Math.min(e.ax, e.bx) - rand) / ZELLE); x <= Math.floor((Math.max(e.ax, e.bx) + rand) / ZELLE); x++) for (let z = Math.floor((Math.min(e.az, e.bz) - rand) / ZELLE); z <= Math.floor((Math.max(e.az, e.bz) + rand) / ZELLE); z++) {
+      const s = x * 4096 + z; let l = this.zellen.get(s); if (!l) this.zellen.set(s, l = []); l.push(e); k.zellen.add(s);
+    }
+    e.k = k;
+  }
+  /** Autobahn unter den Füßen? Liefert Richtung nach außen und wie tief man drinsteht, sonst null */
+  bahn(x, z, y) {
+    let best = null; for (const e of this.zellen.get(this.schluessel(x, z)) ?? []) {
+      if (!e.bahn) continue; const dx = e.bx - e.ax, dz = e.bz - e.az, t = ((x - e.ax) * dx + (z - e.az) * dz) / (dx * dx + dz * dz || 1); if (t < -.02 || t > 1.02) continue; const qx = x - e.ax - dx * t, qz = z - e.az - dz * t, q = Math.hypot(qx, qz), tief = e.r - q;
+      if (tief > 0 && Math.abs(y - (e.ah + (e.bh - e.ah) * t)) < 2 && (!best || tief > best.tief)) best = { tief, x: qx / (q || 1), z: qz / (q || 1) };
+    } return best;
+  }
+  bahnEin(e, art, b, k, decks) {
+    const anfahrt = art === 'motorway_link' && !decks ? this.d.karte.filter(([r, , c]) => { if (r >= 8) return false; const o = c.box ??= c.reduce((m, v, i) => (i & 1 ? [m[0], Math.min(m[1], v), m[2], Math.max(m[3], v)] : [Math.min(m[0], v), m[1], Math.max(m[2], v), m[3]]), [1e9, 1e9, -1e9, -1e9]); for (let i = 0; i < k.length; i += 2) if (k[i] > o[0] - 40 && k[i] < o[2] + 40 && k[i + 1] > o[1] - 40 && k[i + 1] < o[3] + 40) return true; return false; }) : [];
+    const frei = (x, z) => anfahrt.every(([, , c]) => { for (let i = 0; i < c.length - 2; i += 2) { const dx = c[i + 2] - c[i], dz = c[i + 3] - c[i + 1], t = Math.min(1, Math.max(0, ((x - c[i]) * dx + (z - c[i + 1]) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(c[i] + dx * t - x, c[i + 1] + dz * t - z) < b / 2 + 6) return false; } return true; });
+    for (let i = 0; i < k.length / 2 - 1; i++) { // in kurzen Stücken; an Kreuzungen mit normalen Straßen bleibt die Auffahrt offen
+      const [ax, az, bx, bz] = k.slice(i * 2, i * 2 + 4), n = art === 'motorway' || decks ? 1 : Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 5)); for (let s = 0; s < n; s++) { const p = (t) => [ax + (bx - ax) * t, az + (bz - az) * t], [x0, z0] = p(s / n), [x1, z1] = p((s + 1) / n); if (!frei(x0, z0) || !frei(x1, z1)) continue; const L = Math.hypot(x1 - x0, z1 - z0) * .06, h0 = this.hoehe(x0, z0), h1 = this.hoehe(x1, z1); this.eintragen({ bahn: true, ax: x0, az: z0, bx: x1, bz: z1, r: b / 2 + .9, ah: decks ? decks[i] : Math.max(h0, h1 - L), bh: decks ? decks[i + 1] : Math.max(h1, h0 - L) }, e, b / 2 + 1); }
+    }
+  }
+  /** Kreis aus Wänden und Stämmen herausschieben; liefert die Stoßrichtung oder null */
+  stoss(o, r, y) {
+    let n = null;
+    for (const e of this.zellen.get(this.schluessel(o.x, o.z)) ?? []) {
+      if (e.deck || e.bahn || y > e.oben || y < e.unten) continue;
+      const dx = e.bx - e.ax, dz = e.bz - e.az, t = Math.min(1, Math.max(0, ((o.x - e.ax) * dx + (o.z - e.az) * dz) / (dx * dx + dz * dz || 1)));
+      const qx = o.x - e.ax - dx * t, qz = o.z - e.az - dz * t, q = Math.hypot(qx, qz), R = r + (e.r ?? 0);
+      if (q < R && q > 1e-5) { o.x += qx / q * (R - q); o.z += qz / q * (R - q); n = { x: qx / q, z: qz / q }; }
+    }
+    return n;
+  }
+  /** Wie weit ist die Sicht von a nach b frei (0..1)? Für die Kamera. */
+  sicht(a, b) {
+    let frei = 1; const l = Math.hypot(b.x - a.x, b.z - a.z), gesehen = new Set();
+    for (let s = 0; s <= l + 4; s += 4) for (const e of this.zellen.get(this.schluessel(a.x + (b.x - a.x) * Math.min(1, s / (l || 1)), a.z + (b.z - a.z) * Math.min(1, s / (l || 1)))) ?? []) {
+      if (e.deck || e.bahn || e.planke || e.r || gesehen.has(e)) continue; gesehen.add(e);
+      const rx = b.x - a.x, rz = b.z - a.z, sx = e.bx - e.ax, sz = e.bz - e.az, n = rx * sz - rz * sx; if (Math.abs(n) < 1e-6) continue;
+      const t = ((e.ax - a.x) * sz - (e.az - a.z) * sx) / n, u = ((e.ax - a.x) * rz - (e.az - a.z) * rx) / n;
+      if (t > 0 && t < frei && u >= 0 && u <= 1 && a.y + (b.y - a.y) * t < e.oben + 1) frei = t;
+    }
+    return frei;
+  }
+
+  schritt(x, z, zeit = 40) { // zeit = ms, die pro Bild zum Bauen da sind
+    // Laden (mit einem Ring Vorsprung, weil Wege über den Kachelrand laufen) → Höhen einsetzen → bauen, sobald die Nachbarn da sind
+    let naechste = null; for (const b of this.boden) {
+      const q = b.q = Math.hypot(b.x - x, b.z - z), e = this.offen.get(b.k); b.m.visible = q < this.weite + 900;
+      if (!e) { if (q < this.weite + 740 && this.stadt.has(b.k) && (!naechste || q < naechste.q)) naechste = b; }
+      else if (q > this.weite + 1300 && (e.gruppe || !e.arbeit)) this.raus(b.k, e);
+      if (b.nah && b.m.geometry === b.nah) { const f = this.feinheit[Math.max(Math.abs(b.x - x), Math.abs(b.z - z)) < 706 ? 0 : 1]; if (b.nah.index !== f) b.nah.setIndex(f); }
+    }
+    if (naechste && this.laedt < 6) {
+      const k = naechste.k, e = { k, zellen: new Set(), adr: [], gruppe: null }; this.offen.set(k, e); this.laedt++;
+      fetch(`./welt/k_${k}.json`).then((r) => r.json()).then((j) => { if (j.H) this.hoehenEin(k, j.H); j.H = null; e.j = j; this.reihe.push(e); }, () => this.offen.delete(k)).finally(() => this.laedt--);
+    }
+    if (!this.arbeit && this.reihe.length) {
+      const weg = (e) => { const [a, b] = e.k.split('_').map(Number); return this.boden[b * this.d.nx + a].q; }; this.reihe = this.reihe.filter((e) => this.offen.get(e.k) === e).sort((a, b) => weg(a) - weg(b));
+      const i = this.reihe.findIndex((e) => weg(e) < this.weite + 200 && this.nachbarn(e.k).every((n) => { const o = this.offen.get(n); return o && (o.j || o.gruppe); })); if (i >= 0) { const [e] = this.reihe.splice(i, 1), j = e.j; e.arbeit = true; this.arbeit = this.bauen(e, j); }
+    }
+    for (const ende = performance.now() + zeit; this.arbeit && performance.now() < ende;) if (this.arbeit.next().done) this.arbeit = null;
+    for (const e of this.offen.values()) for (const w of e.waelder ?? []) {
+      const q = Math.hypot(w.x - x, w.z - z), s = q < this.stufen[0] ? 0 : q < this.stufen[1] ? 1 : 2; if (s !== w.s) { w.s = s; w.netz.geometry = this.baeume[w.nadel][s]; w.netz.castShadow = q < 260; }
+    }
+  }
+  get fertig() { return this.offen.size > 0 && !this.laedt && !this.arbeit && !this.reihe.some((e) => { const [a, b] = e.k.split('_').map(Number); return this.boden[b * this.d.nx + a].q < this.weite; }); }
+  raus(k, e) {
+    const [a, b] = k.split('_').map(Number), t = this.boden[b * this.d.nx + a]; if (t.nah) { t.m.geometry = t.fern; t.m.material = this.fernStoff; t.nah.dispose(); t.nah = null; }
+    if (e.gruppe) this.szene.remove(e.gruppe); e.gruppe?.traverse((o) => { if (o.isInstancedMesh) o.dispose(); else if (o.geometry && !o.userData.geteilt) o.geometry.dispose(); });
+    for (const s of e.zellen) { const l = this.zellen.get(s)?.filter((q) => q.k !== e); if (l?.length) this.zellen.set(s, l); else this.zellen.delete(s); }
+    this.offen.delete(k);
+  }
+
+  band(bau, k, b, f, rueck, decks) { // Band, das dem Gelände folgt
+    const p = [], n = k.length / 2; let hn = [];
+    for (let i = 0; i < n - 1; i++) {
+      const ax = k[i * 2], az = k[i * 2 + 1], bx = k[i * 2 + 2], bz = k[i * 2 + 3], l = Math.hypot(bx - ax, bz - az), t = Math.max(1, Math.ceil(l / 4));
+      for (let s = 0; s < t; s++) { p.push([ax + (bx - ax) * s / t, az + (bz - az) * s / t]); if (decks) hn.push(decks[i] + (decks[i + 1] - decks[i]) * s / t); }
+    }
+    p.push([k[n * 2 - 2], k[n * 2 - 1]]); if (decks) hn.push(decks[n - 1]);
+    const m = Math.max(1, Math.ceil(b / 3)); let vor = null; const reihen = [];
+    for (let i = 0; i < p.length; i++) {
+      const a = p[Math.max(i - 1, 0)], q = p[i], c = p[Math.min(i + 1, p.length - 1)]; let x1 = q[0] - a[0], z1 = q[1] - a[1], x2 = c[0] - q[0], z2 = c[1] - q[1]; const l1 = Math.hypot(x1, z1), l2 = Math.hypot(x2, z2);
+      if (l1) { x1 /= l1; z1 /= l1; } if (l2) { x2 /= l2; z2 /= l2; } let x = x1 + x2, z = z1 + z2; const l = Math.hypot(x, z) || 1; x /= l; z /= l;
+      const g = b / 2 / Math.max(.6, l1 && l2 ? x * x1 + z * z1 : 1), r = [];
+      for (let s = 0; s <= m; s++) { const o = (s / m * 2 - 1) * g, X = q[0] - z * o, Z = q[1] + x * o; r.push([X, decks ? Math.max(hn[i], this.hoehe(X, Z)) + .06 : this.hoehe(X, Z) + .03, Z]); }
+      if (vor) for (let s = 0; s < m; s++) bau.viereck(r[s], vor[s], vor[s + 1], r[s + 1], f);
+      vor = r; reihen.push(r);
+    }
+    if (rueck) for (const [q, r] of [[p[0], reihen[0]], [p.at(-1), reihen.at(-1)]]) for (let i = 0; i < 18; i++) { // runde Enden schließen Kreuzungen
+      const e = (w) => { const X = q[0] + Math.cos(w) * b / 2, Z = q[1] + Math.sin(w) * b / 2; return [X, this.hoehe(X, Z) + .03, Z]; }, w = i * Math.PI / 9; bau.dreieck([q[0], this.hoehe(q[0], q[1]) + .03, q[1]], e(w + Math.PI / 9), e(w), f);
+    }
+    return reihen;
+  }
+
+  *bauen(e, j) { // gibt zwischendurch die Kontrolle ab, damit das Bild flüssig bleibt
+    let takt = 0; const g = new THREE.Group(), wand = new Bau(true), dach = new Bau(), glatt = new Bau(), nummer = new Bau(true), unter = new Bau(), weg = new Bau(), strich = new Bau(), beton = new Bau(), hoch = new Bau(), deck = new Bau();
+    const dazu = (b, stoff, schatten, ordnung = 0) => { const q = b.geometrie(); if (!q) return; const m = new THREE.Mesh(q, stoff); m.castShadow = schatten; m.receiveShadow = true; m.renderOrder = ordnung; m.matrixAutoUpdate = false; g.add(m); };
+    e.plan = new Path2D();
+    for (const h of j.g) {
+      for (let i = 0; i < h[0].length; i += 2) e.plan[i ? 'lineTo' : 'moveTo'](h[0][i], h[0][i + 1]); e.plan.closePath();
+      haus(h, { wand, dach, glatt }, (ax, az, bx, bz, oben) => this.eintragen({ ax, az, bx, bz, oben }, e, 2));
+      if (++takt % 8 === 0) yield; if (h[8]) { const [s, n] = h[8].split('|'); e.adr.push([h[0][0], h[0][1], s, n]); }
+    }
+    const [ka, kb] = e.k.split('_').map(Number), x0 = ka * this.d.kachel - this.d.hx, z0 = kb * this.d.kachel - this.d.hz;
+    for (const h of j.h ?? []) {
+      if (++takt % 8 === 0) yield;
+      hausEcht(h, x0, z0, { wand, dach, glatt, nummer }, (ax, az, bx, bz, oben) => this.eintragen({ ax, az, bx, bz, oben }, e, 2), (x, z) => this.hoehe(x, z));
+      h[3].forEach((i, n) => e.plan[n ? 'lineTo' : 'moveTo'](x0 + h[0][i * 3] / 20, z0 + h[0][i * 3 + 1] / 20)); e.plan.closePath(); if (h[7]) { const i = h[3][0] * 3, [s, n] = h[7].split('|'); e.adr.push([x0 + h[0][i] / 20, z0 + h[0][i + 1] / 20, s, n]); }
+    }
+    // Wege von unten nach oben: Bach, Gehweg, Erde, Asphalt, Striche
+    for (const [a, b, k] of j.z) if (a === 'bach') this.band(unter, k, b, F.wasser, true);
+    for (const [, b, , geh, , k] of j.s) if (geh) this.band(unter, k, b + 3.4, F.gehweg, false); // ohne runde Enden, sonst ragt der Gehweg über die Querstraße
+    for (const [art, b, belag, , , k, decks] of [...j.s].sort((p, q) => (RANG[p[0]] ?? 1) + (p[2] ? 0 : .5) - (RANG[q[0]] ?? 1) - (q[2] ? 0 : .5))) {
+      if (++takt % 3 === 0) yield; if (art === 'motorway' || art === 'motorway_link') this.bahnEin(e, art, b, k, decks);
+      const f = art === 'construction' ? F.baustelle : [F.asphalt, F.pflaster, F.erde, F.schotter][belag];
+      if (!decks) { this.band((RANG[art] ?? 1) < 3 ? unter : weg, k, b, f, art !== 'rail'); if (art === 'rail') this.gleis(hoch, k); continue; }
+      const r = this.band(deck, k, b + .6, f, false, decks), n = r[0].length - 1, spur = { motorway: [-1.875, 1.875], primary: [0], secondary: [0], tertiary: [0] }[art];
+      if (spur) for (const o of spur) for (let i = 1; i < r.length; i += 2) { const q = (z, v) => { const t = (o + v) / (b + .6) + .5, a = r[z][0], c = r[z][n]; return [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t + .025, a[2] + (c[2] - a[2]) * t]; }; deck.viereck(q(i, -.07), q(i - 1, -.07), q(i - 1, .07), q(i, .07), F.strich); }
+      for (let i = 1; i < r.length; i++) for (const [s, v] of [[0, 1], [n, -1]]) {
+        const p = r[i - 1][s], q = r[i][s], P = [p[0], p[1] - .7, p[2]], Q = [q[0], q[1] - .7, q[2]]; if (v > 0) hoch.viereck(P, Q, q, p, F.beton); else hoch.viereck(Q, P, p, q, F.beton);
+        if (s === 0) for (let c = 0; c < n; c++) { const u = (w) => [w[0], w[1] - .7, w[2]]; hoch.viereck(u(r[i - 1][c]), u(r[i][c]), u(r[i][c + 1]), u(r[i - 1][c + 1]), F.beton); }
+      }
+      for (let i = 0; i < k.length / 2 - 1; i++) this.eintragen({ deck: true, ax: k[i * 2], az: k[i * 2 + 1], bx: k[i * 2 + 2], bz: k[i * 2 + 3], ah: decks[i], bh: decks[i + 1], w: b / 2 + .3 }, e, b);
+      if (art === 'rail') this.gleis(hoch, k, decks);
+    }
+    for (const k of j.a ?? []) { // asphaltierte Zwickel und Ecken
+      const v = []; for (let i = 0; i < k.length; i += 2) v.push(new THREE.Vector2(k[i], k[i + 1])); const h = v.map((p) => [p.x, this.hoehe(p.x, p.y) + .03, p.y]); let t; try { t = THREE.ShapeUtils.triangulateShape(v, []); } catch { continue; }
+      for (let [a, b, c] of t) { if ((v[b].x - v[a].x) * (v[c].y - v[a].y) - (v[b].y - v[a].y) * (v[c].x - v[a].x) > 0) [b, c] = [c, b]; weg.dreieck(h[a], h[b], h[c], F.asphalt); }
+    }
+    yield; for (const [ax, az, bx, bz] of j.w) this.band(strich, [ax, az, bx, bz], .14, F.strich, false);
+    yield; for (const [a, k] of j.l ?? []) this.planke(a === 2 ? beton : hoch, e, a, k);
+    for (const [a, h, k] of j.z) if (a !== 'bach') this.zaun(glatt, a, h, k, e);
+    for (const n of j.n) this.ding(g, glatt, e, n);
+    yield; dazu(wand, S.wandStoff, true); yield; dazu(dach, S.dachStoff, true); yield; dazu(glatt, S.glattStoff, true); dazu(nummer, NUMMER, false); yield; dazu(hoch, S.glattStoff, true); dazu(beton, S.betonStoff, true); dazu(deck, S.deckStoff, true); dazu(unter, S.wegStoff, false, -1.2); dazu(weg, S.wegStoff, false, -1); dazu(strich, S.wegStoff, false, -.8); // nach dem Gelände, vor allem anderen: so übermalt die Straße keine Reifen und Füße
+    yield; yield* this.wald(e, g, j.b); yield;
+    { const t = this.boden[kb * this.d.nx + ka], f = t.nah = this.gelaende(ka, kb, 1, true); t.m.geometry = f; this.bildFuer(ka, kb).then((s) => { if (t.nah === f) t.m.material = s; }); }
+    this.szene.add(g); e.gruppe = g; e.j = null;
+  }
+  gleis(bau, k, decks) {
+    for (let i = 0; i < k.length / 2 - 1; i++) {
+      const ax = k[i * 2], az = k[i * 2 + 1], bx = k[i * 2 + 2], bz = k[i * 2 + 3], l = Math.hypot(bx - ax, bz - az) || 1, ux = (bx - ax) / l, uz = (bz - az) / l, t = Math.ceil(l / 5);
+      const q = (s, o) => { const x = ax + (bx - ax) * s / t - uz * o, z = az + (bz - az) * s / t + ux * o; return [x, (decks ? Math.max(decks[i] + (decks[i + 1] - decks[i]) * s / t, this.hoehe(x, z)) : this.hoehe(x, z)) + .16, z]; };
+      for (let s = 0; s < t; s++) for (const o of [-.72, .72]) bau.strecke(q(s, o), q(s + 1, o), .13, F.schiene);
+      for (let s = .5; s < l; s += 1.3) { const p = q(s / l * t, 0); bau.kasten(p[0], p[1] - .13, p[2], .26, .1, 2.5, Math.atan2(-uz, ux), F.holz); }
+    }
+  }
+  planke(bau, e, art, k) { // 0 = Brückengeländer, 1 = Leitplanke, 2 = Betonwand; alle halten auf
+    if (art === 2) { // Betonwand unter einer Brücke, von beiden Seiten sichtbar
+      for (let i = 3; i < k.length; i += 3) { const a = [k[i - 3], this.hoehe(k[i - 3], k[i - 2]) - .5, k[i - 2]], b = [k[i], this.hoehe(k[i], k[i + 1]) - .5, k[i + 1]], c = [k[i], k[i + 2], k[i + 1]], d = [k[i - 3], k[i - 1], k[i - 2]]; bau.viereck(a, b, c, d, F.beton); bau.viereck(b, a, d, c, F.beton); this.eintragen({ planke: true, ax: a[0], az: a[2], bx: b[0], bz: b[2], unten: Math.min(a[1], b[1]) - 1, oben: Math.max(c[1], d[1]) - .5 }, e, 2); }
+      return;
+    }
+    if (art === 3) { // Lärmschutzwand auf Damm und Brücke: x, z, Boden, Höhe
+      for (let i = 4; i < k.length; i += 4) { const [ax, az, ay, h, bx, bz, by] = k.slice(i - 4, i + 3), n = Math.hypot(bx - ax, bz - az) || 1, x = -(bz - az) / n * .06, z = (bx - ax) / n * .06; bau.kasten(ax, ay - .8, az, .22, h + 1.1, .28, Math.atan2(-(bz - az), bx - ax), F.gelaender);
+        for (let q = -.5; q < h; q += .5) for (const s of [1, -1]) { const a = [ax + x * s, ay + q, az + z * s], b = [bx + x * s, by + q, bz + z * s], o = (v) => [v[0], v[1] + .5, v[2]], f = q < 0 ? F.beton : q % 1 ? F.laerm : F.laerm2; if (s > 0) bau.viereck(a, b, o(b), o(a), f); else bau.viereck(b, a, o(a), o(b), f); }
+        this.eintragen({ planke: true, ax, az, bx, bz, unten: Math.min(ay, by) - 1.2, oben: Math.max(ay, by) + h }, e, 2); }
+      return;
+    }
+    const P = []; for (let i = 0; i < k.length; i += 3) P.push([k[i], art ? this.hoehe(k[i], k[i + 1]) : k[i + 2] + .06, k[i + 1]]);
+    P.forEach((p, i) => {
+      bau.kasten(p[0], p[1] - (art ? .3 : 0), p[2], .09, art ? 1 : 1.05, .09, 0, F.gelaender); if (!i) return; const q = P[i - 1];
+      if (art) { const n = Math.hypot(p[0] - q[0], p[2] - q[2]) || 1, x = -(p[2] - q[2]) / n * .05, z = (p[0] - q[0]) / n * .05; for (const s of [1, -1]) { const a = [q[0] + x * s, q[1] + .42, q[2] + z * s], b = [p[0] + x * s, p[1] + .42, p[2] + z * s], o = (v) => [v[0], v[1] + .32, v[2]]; if (s > 0) bau.viereck(a, b, o(b), o(a), F.planke); else bau.viereck(b, a, o(a), o(b), F.planke); } }
+      else for (const o of [.35, .68, 1.02]) bau.strecke([q[0], q[1] + o, q[2]], [p[0], p[1] + o, p[2]], .07, F.gelaender);
+      this.eintragen({ planke: true, ax: q[0], az: q[2], bx: p[0], bz: p[2], unten: Math.min(p[1], q[1]) - 1.2, oben: Math.max(p[1], q[1]) + 1 }, e, 2);
+    });
+  }
+  zaun(bau, art, h, k, e) {
+    if (art === 'laerm') { // Lärmschutzwand: Pfosten und Felder
+      for (let i = 0; i < k.length / 2 - 1; i++) { const [ax, az, bx, bz] = k.slice(i * 2, i * 2 + 4), l = Math.hypot(bx - ax, bz - az), t = Math.max(1, Math.round(l / 4)), w = Math.atan2(-(bz - az), bx - ax); this.eintragen({ ax, az, bx, bz, oben: Math.max(this.hoehe(ax, az), this.hoehe(bx, bz)) + h }, e, 1);
+        for (let s = 0; s < t; s++) { const p = (v) => [ax + (bx - ax) * v / t, az + (bz - az) * v / t], a = p(s), m = p(s + .5), ha = this.hoehe(...a), hm = this.hoehe(...m); bau.kasten(a[0], ha - .3, a[1], .22, h + .35, .26, w, F.gelaender); for (let q = 0; q < h; q += .5) bau.kasten(m[0], hm - .2 + q, m[1], l / t, .47, .12, w, q % 1 ? F.laerm : F.laerm2); } }
+      return;
+    }
+    const f = art === 'hedge' ? F.hecke : art === 'fence' ? F.zaun : F.mauer, d = art === 'hedge' ? .8 : .25;
+    for (let i = 0; i < k.length / 2 - 1; i++) {
+      const [ax, az, bx, bz] = k.slice(i * 2, i * 2 + 4), l = Math.hypot(bx - ax, bz - az), t = Math.ceil(l / 3), w = Math.atan2(-(bz - az), bx - ax);
+      for (let s = 0; s < t; s++) {
+        const p = (v) => { const x = ax + (bx - ax) * v / t, z = az + (bz - az) * v / t; return [x, this.hoehe(x, z), z]; }, a = p(s), b = p(s + 1), m = p(s + .5);
+        if (art === 'fence') { bau.kasten(a[0], a[1], a[2], .09, h, .09, w, f); for (const o of [.45, .9]) bau.strecke([a[0], a[1] + h * o, a[2]], [b[0], b[1] + h * o, b[2]], .06, f); }
+        else bau.kasten(m[0], Math.min(a[1], b[1]) - .2, m[2], l / t + .05, h + .2, d, w, f);
+      }
+    }
+  }
+  ding(g, bau, e, [art, x, z, w, t]) {
+    const h = this.hoehe(x, z), tafel = (q, y, dr, vor = .055) => { for (const s of [0, Math.PI]) { const m = new THREE.Mesh(TAFEL, q.stoff); m.userData.geteilt = true; m.scale.set(q.b, q.h, 1); m.position.set(x + Math.sin(dr + s) * vor, y, z + Math.cos(dr + s) * vor); m.rotation.y = dr + s; g.add(m); } };
+    const mast = (l, d = .08) => { bau.kasten(x, h - .3, z, d, l + .3, d, 0, F.mast); this.eintragen({ ax: x, az: z, bx: x, bz: z, r: .06, oben: h + l }, e); };
+    if (art === 'strasse') { mast(3); t.forEach(([n, dr], i) => tafel(S.schild('strasse', [n]), h + 2.8 - i * .36, dr)); }
+    else if (art === 'ort') { const c = Math.cos(w) * .6, s = Math.sin(w) * .6; for (const v of [-1, 1]) bau.kasten(x + c * v, h - .3, z - s * v, .07, 2.8, .07, 0, F.mast); tafel(S.schild('ort', t), h + 1.95, w); }
+    else if (art === 'bus_stop') { mast(2.7); tafel(S.schild('halt', ['H']), h + 2.55, w); if (t) tafel(S.schild('haltname', [t]), h + 2.12, w); }
+    else if (art === 'maxh') { // vor alles hängen, was an der Brückenkante steht: Platte, Geländer, Lärmschutzwand
+      let v = 2.5; const da = (v) => { const o = { x: x + Math.sin(w) * v, z: z + Math.cos(w) * v }; return this.grund(o.x, o.z) > h + 2 || this.stoss(o, .15, t[0]); }; while (v > .1 && !da(v)) v -= .1;
+      tafel(S.schild('maxh', [t[1]]), t[0], w, v + .1);
+    }
+    else if (art === 'street_lamp') { mast(5.2, .1); bau.kasten(x + Math.sin(w) * .5, h + 5.1, z + Math.cos(w) * .5, .2, .12, 1.1, w, F.mast); }
+    else if (art === 'traffic_signals') { mast(3.2, .1); bau.kasten(x, h + 2.3, z, .3, .9, .24, w, F.dunkel); [F.rot, F.gelb, F.gruen].forEach((f, i) => bau.kasten(x + Math.sin(w) * .13, h + 2.92 - i * .27, z + Math.cos(w) * .13, .18, .18, .04, w, f)); }
+    else if (art === 'bench') { const s = Math.sin(w), c = Math.cos(w); bau.kasten(x, h + .4, z, 1.7, .07, .45, w, F.holz); bau.kasten(x - s * .24, h + .5, z - c * .24, 1.7, .4, .06, w, F.holz); for (const v of [-.6, .6]) bau.kasten(x + c * v, h - .1, z - s * v, .08, .52, .4, w, F.mast); }
+    else if (art === 'post_box') { mast(.6, .1); bau.kasten(x, h + .6, z, .5, .8, .4, w, F.gelb); }
+  }
+  bildFuer(a, b) {
+    const k = (a / this.d.gruppe | 0) + '_' + (b / this.d.gruppe | 0); if (!this.bilder.get(k)) this.bilder.set(k, this.lade.loadAsync(`./welt/b_${k}.jpg`).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.flipY = false; return S.bodenStoff(t); }));
+    return this.bilder.get(k);
+  }
+  *wald(e, g, b) {
+    const { d } = this, [ka, kb] = e.k.split('_').map(Number), x0 = ka * d.kachel - d.hx, z0 = kb * d.kachel - d.hz, felder = new Map(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), o = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
+    for (let i = 0; i < b.length; i += 4) { const s = (b[i] / 1280 | 0) + (b[i + 1] / 1280 | 0) * 8 + b[i + 3] * 64; if (!felder.has(s)) felder.set(s, []); felder.get(s).push(i); }
+    e.waelder = [];
+    for (const [s, l] of felder) {
+      yield;
+      const nadel = s >> 6, netz = new THREE.InstancedMesh(this.baeume[nadel][2], S.baumStoff, l.length); let hs = 0;
+      l.forEach((i, n) => {
+        const x = x0 + b[i] / 10, z = z0 + b[i + 1] / 10, h = this.hoehe(x, z), gr = b[i + 2] / 10, z1 = (i * .618034) % 1; hs += h;
+        q.setFromAxisAngle(o, z1 * 6.28); m.compose(new THREE.Vector3(x, h - .1, z), q, new THREE.Vector3(gr * (.85 + z1 * .3), gr, gr * (.85 + z1 * .3))); netz.setMatrixAt(n, m); netz.setColorAt(n, c.setHSL(.24 + z1 * .05, .25, .62 + ((i * .37) % 1) * .3));
+        if (gr > 6) this.eintragen({ ax: x, az: z, bx: x, bz: z, r: gr * .02, oben: h + gr * .5 }, e);
+      });
+      const x = x0 + ((s & 7) + .5) * 128, z = z0 + ((s >> 3 & 7) + .5) * 128; netz.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, hs / l.length + 8, z), 115); netz.receiveShadow = true;
+      g.add(netz); e.waelder.push({ x, z, nadel, netz, s: 2 });
+    }
+  }
+}
+const TAFEL = new THREE.PlaneGeometry(1, 1);

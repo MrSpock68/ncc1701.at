@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Dumeklemmer – Ratingen in 3D</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Dumeklemmer: Ratingen als begehbare 3D-Stadt aus offenen Karten- und Vermessungsdaten. Zu Fuß, mit dem Rad oder im Auto, direkt im Browser.">
+<meta name="theme-color" content="#f6c400">
+<link rel="icon" href="./symbol.svg" type="image/svg+xml">
+<script>
+// GoatCounter: Seitenaufruf automatisch, dazu ein Ereignis pro Spielstart. count.js lädt später, darum bis zu 10 s warten.
+addEventListener('spielstart', () => { (function melde(n) { if (window.goatcounter && goatcounter.count) goatcounter.count({ path: 'dumeklemmer-start', title: 'Dumeklemmer gestartet', event: true }); else if (n > 0) setTimeout(() => melde(n - 1), 500); })(20); });
+</script>
+<script data-goatcounter="https://ncc1701at.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+<link rel="stylesheet" href="./stil.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
+</head>
+<body class="menue">
+<canvas id="bild"></canvas>
+<div id="anzeige">
+  <div id="leiste"><span><kbd class="t">H</kbd><kbd class="p">☰</kbd>Steuerung</span><span><kbd class="t">Esc</kbd><kbd class="p">☰</kbd>Pause</span><span><kbd class="t">M</kbd><kbd class="p">⧉</kbd>Karte</span></div>
+  <div id="bps" hidden></div>
+  <div id="plan" class="mittel"><div id="wo"><b id="strasse"></b><span id="haus"></span></div><canvas id="mini"></canvas></div>
+  <div id="fahrt"><b id="tempo">0</b><small>km/h</small></div>
+  <div id="hinweis" hidden><kbd class="t">F</kbd><kbd class="p">Y</kbd><span id="hinweistext"></span></div>
+  <div id="arten"><button data-art="fuss"><kbd class="t">1</kbd>Zu Fuß</button><button data-art="rad"><kbd class="t">2</kbd>Fahrrad</button><button data-art="auto"><kbd class="t">3</kbd>Auto</button></div>
+  <div id="stick"><i></i></div>
+  <div id="oben"><button data-tipp="pause">Pause</button><button data-tipp="karte">Karte</button><button data-tipp="strasse">Zur Straße</button><button data-tipp="kamera">Kamera</button></div>
+  <div id="pedale"><button data-tipp="hupe" class="fahrt">Hupe</button><button data-halt="bremse" class="fahrt">Bremse</button><button data-halt="gas" class="fahrt">Gas</button><button data-tipp="sprung" class="lauf">Springen</button></div>
+  <div id="meldung" role="status"></div>
+</div>
+<div id="kartenblatt"><canvas id="karte"></canvas><div id="orte"></div><button id="zuknopf">Karte schließen</button><p><span class="mitmaus">Klick auf die Karte springt zur nächsten Straße. Mausrad zoomt, Ziehen verschiebt.</span><span class="mitfinger">Tippen springt zur nächsten Straße. Zwei Finger zoomen, Ziehen verschiebt.</span></p></div>
+<div id="reise"><div class="tafel"><h1 id="reiseziel"></h1><p>Gleich da …</p></div><div class="fortschritt"><i id="reisebalken"></i></div></div>
+<main id="menue">
+  <div id="spalte">
+    <div class="tafel"><h1 id="titel">Dumeklemmer</h1><p id="unter">Einmal durch Ratingen in 3D</p></div>
+    <nav id="liste"><button id="m-weiter" disabled>Welt wird geladen …</button><button id="m-karte" disabled>Karte und Orte</button><button id="m-start" disabled>Startort wählen</button><button id="m-optionen" disabled>Optionen</button><button id="m-steuerung" disabled>Steuerung</button><button id="m-quellen" disabled>Quellen</button></nav>
+    <div id="lade"><i id="balken"></i></div><p id="fehler" role="alert"></p>
+    <p id="baustelle"><b>In Entwicklung.</b> Hier wird noch gebaut: Manches fehlt, manches ruckelt, manches steht schief.</p>
+    <p id="fuss"><a href="/">ncc1701.at</a> · <a href="/datenschutz.html">Datenschutz</a></p>
+  </div>
+  <section class="seite breit" id="s-start" hidden><header><h2>Wo soll es losgehen?</h2><button class="zurueck">Zurück</button></header>
+    <div id="wahlfeld"><div id="kartenfeld"><canvas id="stadtkarte" aria-label="Stadtkarte von Ratingen, Klick wählt den Startpunkt"></canvas><div id="zoom"><button id="naeher" aria-label="Näher" tabindex="-1">+</button><button id="weiter-weg" aria-label="Weiter weg" tabindex="-1">−</button></div><p>Tipp oder Klick auf die Karte: Los geht es auf der nächsten Straße.</p></div>
+    <div id="rechts"><input id="suche" type="search" placeholder="Straße oder Ort suchen" aria-label="Straße oder Ort suchen" autocomplete="off"><div id="wahl"></div><button id="zufall">Überrasch mich</button></div></div></section>
+  <section class="seite" id="s-optionen" hidden><header><h2>Optionen</h2><button class="zurueck">Zurück</button></header><div class="rollt" id="optionsliste"></div><footer><button id="standard">Auf Standard zurücksetzen</button></footer></section>
+  <section class="seite" id="s-steuerung" hidden><header><h2>Steuerung</h2><button class="zurueck">Zurück</button></header><div class="rollt"><div class="zeile kopf"><span></span><b>Tastatur</b><b>Xbox-Controller</b><b class="nurfinger">Touch</b></div><div id="tasten"></div></div></section>
+  <section class="seite" id="s-quellen" hidden><header><h2>Quellen</h2><button class="zurueck">Zurück</button></header><div class="rollt text">
+    <p>Straßen, Häuser, Wege, Wald und Namen: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a>, Lizenz ODbL.</p>
+    <p>Gelände (DGM1) und 3D-Gebäude (LoD2): <a href="https://www.bezreg-koeln.nrw.de/geobasis-nrw">Geobasis NRW</a>, <a href="https://www.govdata.de/dl-de/zero-2-0">Datenlizenz Deutschland Zero 2.0</a>.</p>
+    <p>3D-Technik: <a href="https://threejs.org/">Three.js</a>. Angeregt von <a href="https://ruhrside.com/">Ruhrside</a> von Felix Rieseberg.</p>
+    <p>Gelände, Häuser, Dächer und Straßen sind echt. Fenster, Türen und Farben sind erfunden.</p></div></section>
+</main>
+<div id="quelle">Karte © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a> · Geobasis NRW</div>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>

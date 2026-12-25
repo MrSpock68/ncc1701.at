@@ -145,6 +145,9 @@
   @keyframes blink{50%{opacity:0}}
   @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
   @media (max-width:480px){ .panel{padding:20px 18px 18px} .head{font-size:10px;letter-spacing:.15em} .hint{display:none} }
+  /* Kleine und flache Bildschirme: das Panel darf scrollen, die Steuerleiste bleibt darunter frei */
+  @media (max-width:480px), (max-height:640px){ main{overflow:auto;pointer-events:auto;align-items:flex-start;padding-bottom:64px} .panel{margin:auto}
+    .actions{gap:11px} #log{min-height:6.6em} .bar{padding:8px 16px;bottom:0;background:linear-gradient(transparent,var(--bg) 40%)} body.calm main{pointer-events:none} }
   @media (prefers-reduced-motion: reduce){ body.calm .nebula i{animation:none!important} }
 </style>
 </head>
@@ -180,7 +183,17 @@
           <span>Hels wartet schon</span>
         </span>
       </a>
+      <a class="play home" href="/dumeklemmer/" title="Ratingen in 3D, noch in Entwicklung" aria-label="Dumeklemmer: Ratingen in 3D erkunden">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 21V10l4-4.5L11 10v11H8.5v-4h-3v4zM13 21V8h2V6h1.5v2h1.5V6H19.5v2H21v13z"/></svg>
+        <span class="ptxt" aria-hidden="true">
+          <span class="on">Dumeklemmer</span>
+          <span>Landgang in Ratingen</span>
+          <span>Außenteam nach Ratingen!</span>
+          <span>Ratingen in 3D</span>
+        </span>
+      </a>
       <span class="stat" id="saturnStat" hidden><b id="saturnCount">0</b> Missionen geflogen</span>
+      <span class="stat" id="dumeStat" hidden><b id="dumeCount">0</b> Landgänge in Ratingen</span>
     </div>
     <div class="contacts">
       <span class="stat" id="visitStat" hidden>Kontakte seit Erstflug: <b id="visitCount">0</b></span>
@@ -358,15 +371,15 @@
 
   document.querySelectorAll('.panel a').forEach(a => a.addEventListener('pointerdown', e => e.stopPropagation()));
 
-  /* ---------- Wechselnde Texte auf den beiden Knöpfen ---------- */
+  /* ---------- Wechselnde Texte auf den Knöpfen ---------- */
   document.querySelectorAll('.ptxt').forEach((knopf, nr) => {
     const t = [...knopf.children];
     let i = Math.floor(Math.random() * t.length);
     const show = () => t.forEach((el, k) => el.classList.toggle('on', k === i));
     show();
     if (reduce) return;                                   // bei „Bewegung reduzieren“: ein fester Text
-    // versetzt, damit nicht beide gleichzeitig umspringen
-    setTimeout(() => setInterval(() => { i = (i + 1) % t.length; show(); }, 3800), nr * 1900);
+    // versetzt, damit nicht alle gleichzeitig umspringen
+    setTimeout(() => setInterval(() => { i = (i + 1) % t.length; show(); }, 3800), nr * 1270);
   });
 
   /* ---------- Zähler (GoatCounter, ohne Cookies) ---------- */
@@ -383,6 +396,7 @@
   }
   counter('/', document.getElementById('visitCount'), document.getElementById('visitStat'));
   counter('saturn-start', document.getElementById('saturnCount'), document.getElementById('saturnStat'));
+  counter('dumeklemmer-start', document.getElementById('dumeCount'), document.getElementById('dumeStat'));
 
   /* ---------- Logbuch mit Tipp-Effekt ---------- */
   const lines = [
