@@ -8,6 +8,7 @@ import { Menue } from './menue.js';
 import { Startwahl } from './start.js';
 import { Finger } from './finger.js';
 import { ampelZeit } from './stoffe.js';
+import { Navi } from './autobahn.js';
 
 const $ = (i) => document.getElementById(i), balken = (v) => { $('balken').style.width = v * 100 + '%'; };
 async function los() {
@@ -48,7 +49,7 @@ async function los() {
   { const t = welt.d.teile[Math.floor(Math.random() * welt.d.teile.length)]; hin(t[1], t[2], t[3]); } // Hintergrund fürs Menü: jedes Mal ein anderer Stadtteil
   karte.ziel = (x, z) => { karteZu(); strasse(x, z); };
   const karteZu = () => { karte.offen = false; document.body.classList.remove('kartenmodus'); }, art = (a) => { if (a !== 'auto' && welt.bahn(sp.p.x, sp.p.z, sp.p.y)) return melde('Hier bleibst du besser im Auto'); sp.wechsel(a); hinweis(); };
-  let gezaehlt = false; const vollbild = () => { if (document.fullscreenEnabled && !document.fullscreenElement) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); };
+  const navi = new Navi(welt.d); let gezaehlt = false; const vollbild = () => { if (document.fullscreenEnabled && !document.fullscreenElement) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); };
   document.addEventListener('visibilitychange', () => { if (document.hidden && !menue.offen && !unterwegs) { if (karte.offen) karteZu(); pause(); } ton.ruhe(document.hidden); });
   flaeche.addEventListener('webglcontextlost', () => { pause(); $('fehler').textContent = 'Das Gerät hat die Grafik beendet. Bitte die Seite neu laden.'; });
   const anfangen = (maus = true) => { ton.start(); menue.schliessen(); $('m-weiter').hidden = $('m-karte').hidden = false; $('m-weiter').textContent = 'Weiter'; $('m-start').textContent = 'Neuer Startort'; if (maus && !ein.modus) ein.fangen(flaeche); if (ein.modus === 'finger') vollbild(); if (!gezaehlt) { gezaehlt = true; dispatchEvent(new Event('spielstart')); } }, pause = () => { ein.finger.weg(); document.exitPointerLock?.(); menue.oeffnen($('strasse').textContent); };
@@ -67,6 +68,7 @@ async function los() {
     const { x, z } = sp.p, n = karte.naechster(x, z, 0), s = karte.naechster(x, z, 0, true); sp.wegR = n.rang >= 3 ? n.r : undefined; sp.aufWeg = n.q < (n.rang >= 8 ? 8 : n.rang >= 5 ? 5.5 : 4.2); const nah = s.q < 22 ? s.name : ''; if ($('strasse').textContent !== (nah || 'Ratingen')) $('strasse').textContent = nah || 'Ratingen'; hinweis(); 
     let a = null, q = 26; for (const e of welt.offen.values()) for (const h of e.adr) { const l = Math.hypot(h[0] - x, h[1] - z); if (l < q) { q = l; a = h; } } $('haus').textContent = a ? (a[2] && a[2] !== nah ? a[2] + ' ' : 'Hausnummer ') + a[3] : '';
   }
+  const naviTakt = () => navi.zeig(menue.o.navi && sp.art === 'auto' && !menue.offen && !!welt.bahn(sp.p.x, sp.p.z, sp.p.y), sp.p.x, sp.p.z, sp.richtung);
   const bild = (dt) => {
     const e = ein.lies(), neu = e.neu;
     const still = () => { neu.clear(); for (const k of ['x', 'y', 'gas', 'bremse', 'bx', 'by', 'sx', 'sy', 'rad', 'hand']) e[k] = 0; };
@@ -83,13 +85,13 @@ async function los() {
       if (sp.grenze) { sp.grenze = false; melde('Hier endet Ratingen'); } if (neu.has('strasse')) zurueck();
       if (sp.amRand) { if (sp.amRand === 'tief') zurueck(); if (performance.now() - bahnMeldung > 4000) { bahnMeldung = performance.now(); melde(NUR_AUTO); } sp.amRand = null; } if (neu.has('hupe')) ton.signal(sp.art); if (neu.has('ton')) melde(ton.schalter() ? 'Ton an' : 'Ton aus');
     }
-    welt.schritt(sp.p.x, sp.p.z, menue.offen || karte.offen ? 12 : 4); if (!karte.offen && !(menue.offen && menue.lief)) sp.schritt(dt, e); ton.schritt(menue.offen ? 0 : dt, menue.offen ? { tempo: 0, art: 'fuss' } : sp, e); if ((wo -= dt) < 0) { wo = Math.abs(sp.tempo) > 12 ? .1 : .2; woBinIch(); }
+    welt.schritt(sp.p.x, sp.p.z, menue.offen || karte.offen ? 12 : 4); if (!karte.offen && !(menue.offen && menue.lief)) sp.schritt(dt, e); ton.schritt(menue.offen ? 0 : dt, menue.offen ? { tempo: 0, art: 'fuss' } : sp, e); if ((wo -= dt) < 0) { wo = Math.abs(sp.tempo) > 12 ? .1 : .2; woBinIch(); naviTakt(); }
     const t = 2 * S / sonne.shadow.mapSize.x, m = (v) => Math.round(v / t / 8) * t * 8; sonne.target.position.set(m(sp.p.x), sp.p.y, m(sp.p.z)); sonne.position.copy(sonne.target.position).addScaledVector(SONNE, 200); himmel.position.copy(kamera.position); himmel.material.uniforms.t.value += dt; ampelZeit.value += dt;
     $('tempo').textContent = Math.round(Math.abs(sp.tempo) * 3.6); if (karte.offen) karte.zeichne(sp); else { r.render(szene, kamera); if (menue.o.plan !== 'aus' && (planTakt = !planTakt)) karte.mini(sp, menue.o.drehen); }
     if (!$('bps').hidden && (bilder++, zeit += dt) > .5) { $('bps').textContent = Math.round(bilder / zeit) + ' Bilder/s'; bilder = zeit = 0; }
   };
   for (let i = 0; i < 6000 && welt.bereit(sp.p.x, sp.p.z, 620) < 1; i++) { welt.schritt(sp.p.x, sp.p.z); balken(.8 + .2 * welt.bereit(sp.p.x, sp.p.z, 620)); await new Promise((q) => setTimeout(q, 4)); }
   let alt = performance.now(); r.setAnimationLoop((n) => { const dt = Math.min(.05, Math.max(.001, (n - alt) / 1000)); anpassen((n - alt) / 1000, n); alt = n; bild(dt); });
-  document.body.classList.add('bereit'); for (const b of $('liste').children) b.disabled = false; $('m-weiter').hidden = true; $('m-karte').hidden = true; menue.zeige('start'); hin(sp.p.x, sp.p.z, sp.richtung); window.spiel = { wahl, reise, menue, pause, loop: bild, welt, sp, karte, r, ein, art, hin, kamera, szene, anfangen };
+  document.body.classList.add('bereit'); for (const b of $('liste').children) b.disabled = false; $('m-weiter').hidden = true; $('m-karte').hidden = true; menue.zeige('start'); hin(sp.p.x, sp.p.z, sp.richtung); window.spiel = { navi, wahl, reise, menue, pause, loop: bild, welt, sp, karte, r, ein, art, hin, kamera, szene, anfangen };
 }
 los().catch((e) => { console.error(e); $('m-weiter').textContent = 'Geht leider nicht'; $('fehler').textContent = location.protocol === 'file:' ? 'Bitte über einen Webserver öffnen, nicht als Datei. Unter Windows startet „starten.ps1“ einen.' : 'Die Welt ließ sich nicht laden: ' + e.message; });

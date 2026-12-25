@@ -22,6 +22,7 @@ addEventListener('spielstart', () => { (function melde(n) { if (window.goatcount
   <div id="bps" hidden></div>
   <div id="plan" class="mittel"><div id="wo"><b id="strasse"></b><span id="haus"></span></div><canvas id="mini"></canvas></div>
   <div id="fahrt"><b id="tempo">0</b><small>km/h</small></div>
+  <div id="navi" hidden><div></div><p><b></b><span></span></p></div>
   <div id="hinweis" hidden><kbd class="t">F</kbd><kbd class="p">Y</kbd><span id="hinweistext"></span></div>
   <div id="arten"><button data-art="fuss"><kbd class="t">1</kbd>Zu Fuß</button><button data-art="rad"><kbd class="t">2</kbd>Fahrrad</button><button data-art="auto"><kbd class="t">3</kbd>Auto</button></div>
   <div id="stick"><i></i></div>
@@ -47,6 +48,7 @@ addEventListener('spielstart', () => { (function melde(n) { if (window.goatcount
   <section class="seite" id="s-quellen" hidden><header><h2>Quellen</h2><button class="zurueck">Zurück</button></header><div class="rollt text">
     <p>Straßen, Häuser, Wege, Wald und Namen: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a>, Lizenz ODbL.</p>
     <p>Gelände (DGM1) und 3D-Gebäude (LoD2): <a href="https://www.bezreg-koeln.nrw.de/geobasis-nrw">Geobasis NRW</a>, <a href="https://www.govdata.de/dl-de/zero-2-0">Datenlizenz Deutschland Zero 2.0</a>.</p>
+    <p>Autobahnschilder: Ziele, Nummern und Tempolimits aus OpenStreetMap, die Standorte sind geschätzt. Schrift: <a href="https://github.com/playbeing/dinish">DINish</a>, Lizenz OFL.</p>
     <p>3D-Technik: <a href="https://threejs.org/">Three.js</a>. Angeregt von <a href="https://ruhrside.com/">Ruhrside</a> von Felix Rieseberg.</p>
     <p>Gelände, Häuser, Dächer und Straßen sind echt. Fenster, Türen und Farben sind erfunden.</p></div></section>
 </main>

@@ -120,7 +120,7 @@ wandStoff.onBeforeCompile = (s) => {
 };
 
 export function nummernStoff(zeichen) {
-  const l = document.createElement('canvas'), n = zeichen.length; l.width = n * 40; l.height = 64; const g = l.getContext('2d'); g.fillStyle = '#1d3f8c'; g.fillRect(0, 0, l.width, 64); g.fillStyle = '#fff'; g.font = '700 50px Bahnschrift, "DIN Alternate", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; [...zeichen].forEach((z, i) => g.fillText(z, i * 40 + 20, 35, 36));
+  const l = document.createElement('canvas'), n = zeichen.length; l.width = n * 40; l.height = 64; const g = l.getContext('2d'); g.fillStyle = '#1d3f8c'; g.fillRect(0, 0, l.width, 64); g.fillStyle = '#fff'; g.font = '700 50px Bahnschrift, DINish, "DIN Alternate", Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; [...zeichen].forEach((z, i) => g.fillText(z, i * 40 + 20, 35, 36));
   const t = new THREE.CanvasTexture(l); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return new THREE.MeshLambertMaterial({ map: t });
 }
 const schilder = new Map();
@@ -129,21 +129,21 @@ export function schild(art, zeilen) {
   const k = art + '|' + zeilen.join('|'); if (schilder.has(k)) return schilder.get(k);
   const l = document.createElement('canvas'), g = l.getContext('2d'); let b, h;
   if (art === 'strasse') {
-    g.font = '600 44px Bahnschrift, "DIN Alternate", Arial, sans-serif'; const w = Math.min(g.measureText(zeilen[0]).width + 44, 900);
-    l.width = w; l.height = 72; g.font = '600 44px Bahnschrift, "DIN Alternate", Arial, sans-serif';
+    g.font = '600 44px Bahnschrift, DINish, "DIN Alternate", Arial, sans-serif'; const w = Math.min(g.measureText(zeilen[0]).width + 44, 900);
+    l.width = w; l.height = 72; g.font = '600 44px Bahnschrift, DINish, "DIN Alternate", Arial, sans-serif';
     g.fillStyle = '#fff'; g.fillRect(0, 0, w, 72); g.fillStyle = '#1d3f8c'; g.fillRect(4, 4, w - 8, 64);
     g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(zeilen[0], w / 2, 38, w - 30); h = .3; b = h * w / 72;
   } else if (art === 'haltname') {
-    const f = '600 40px Bahnschrift, "DIN Alternate", Arial, sans-serif'; g.font = f; const w = Math.min(g.measureText(zeilen[0]).width + 36, 700); l.width = w; l.height = 64; g.font = f;
+    const f = '600 40px Bahnschrift, DINish, "DIN Alternate", Arial, sans-serif'; g.font = f; const w = Math.min(g.measureText(zeilen[0]).width + 36, 700); l.width = w; l.height = 64; g.font = f;
     g.fillStyle = '#fff'; g.fillRect(0, 0, w, 64); g.strokeStyle = '#127a3c'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, 58); g.fillStyle = '#111'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(zeilen[0], w / 2, 34, w - 24); h = .2; b = h * w / 64;
   } else if (art === 'maxh') { // Zeichen 265, zulässige Höhe
     l.width = l.height = 256; g.fillStyle = '#c1121c'; g.beginPath(); g.arc(128, 128, 126, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(128, 128, 96, 0, 7); g.fill(); g.fillStyle = '#111'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.font = '700 62px Bahnschrift, "DIN Alternate", Arial, sans-serif'; g.fillText(zeilen[0], 128, 132, 170); for (const s of [1, -1]) { g.beginPath(); g.moveTo(128 - 24, 128 - s * 88); g.lineTo(128 + 24, 128 - s * 88); g.lineTo(128, 128 - s * 50); g.fill(); } b = h = .62;
+    g.font = '700 62px Bahnschrift, DINish, "DIN Alternate", Arial, sans-serif'; g.fillText(zeilen[0], 128, 132, 170); for (const s of [1, -1]) { g.beginPath(); g.moveTo(128 - 24, 128 - s * 88); g.lineTo(128 + 24, 128 - s * 88); g.lineTo(128, 128 - s * 50); g.fill(); } b = h = .62;
   } else if (art === 'ort') {
     l.width = 512; l.height = 330; g.fillStyle = '#111'; g.fillRect(0, 0, 512, 330); g.fillStyle = '#f6c400'; g.fillRect(9, 9, 494, 312);
     g.fillStyle = '#111'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.font = '700 92px Bahnschrift, "DIN Alternate", Arial, sans-serif'; g.fillText(zeilen[0], 256, zeilen[1] ? 125 : 165, 460);
-    if (zeilen[1]) { g.font = '500 48px Bahnschrift, "DIN Alternate", Arial, sans-serif'; g.fillText(zeilen[1], 256, 235, 460); } b = 1.5; h = .97;
+    g.font = '700 92px Bahnschrift, DINish, "DIN Alternate", Arial, sans-serif'; g.fillText(zeilen[0], 256, zeilen[1] ? 125 : 165, 460);
+    if (zeilen[1]) { g.font = '500 48px Bahnschrift, DINish, "DIN Alternate", Arial, sans-serif'; g.fillText(zeilen[1], 256, 235, 460); } b = 1.5; h = .97;
   } else {
     // Haltestellenschild (Zeichen 224): rund, gelb mit grünem Rand und grünem H
     l.width = l.height = 256; g.fillStyle = '#127a3c'; g.beginPath(); g.arc(128, 128, 126, 0, 7); g.fill(); g.fillStyle = '#f6d400'; g.beginPath(); g.arc(128, 128, 104, 0, 7); g.fill();

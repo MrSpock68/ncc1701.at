@@ -3,10 +3,11 @@ import * as THREE from 'three';
 import { Bau, farbe } from './bau.js';
 import { haus, hausEcht, ZIFFERN } from './haus.js';
 import * as S from './stoffe.js';
+import { aufstellen } from './autobahn.js';
 
 const ZELLE = 16;
 const F = Object.fromEntries(Object.entries({ asphalt: '#63656a', pflaster: '#8d8880', erde: '#8c7a5c', schotter: '#77706a', gehweg: '#a5a29b', wasser: '#4f7d8c', strich: '#e9e9e4', baustelle: '#a88d66',
-  beton: '#a9a79f', gelaender: '#70777c', planke: '#b4babd', laerm: '#8fa8bc', laerm2: '#7f9ab0', schiene: '#4c4642', hecke: '#4c6b35', mauer: '#99948a', zaun: '#8b7355', mast: '#888d90', holz: '#80603f', gelb: '#f2c400', rot: '#c22f2a', gruen: '#2f9e55', dunkel: '#24282b' }).map(([k, v]) => [k, farbe(v)]));
+  beton: '#a9a79f', gelaender: '#70777c', planke: '#b4babd', laerm: '#8fa8bc', laerm2: '#7f9ab0', schiene: '#4c4642', hecke: '#4c6b35', mauer: '#99948a', zaun: '#8b7355', mast: '#888d90', holz: '#80603f', gelb: '#f2c400', notruf: '#e8761a', rot: '#c22f2a', gruen: '#2f9e55', dunkel: '#24282b' }).map(([k, v]) => [k, farbe(v)]));
 const RANG = { motorway: 9, motorway_link: 8, trunk: 8, primary: 7, secondary: 6, tertiary: 5, unclassified: 4, residential: 4, living_street: 4, pedestrian: 3, service: 3, track: 2, cycleway: 2, construction: 1 };
 
 function baumform(stufe, art) { // art: 0 Laubbaum, 1 Nadelbaum, 2 Busch
@@ -37,7 +38,7 @@ export class Welt {
   constructor(szene) { this.szene = szene; this.zellen = new Map(); this.offen = new Map(); this.reihe = []; this.laedt = 0; this.weite = 1400; this.stufen = [320, 900]; this.baeume = [0, 1, 2].map((n) => [0, 1, 2].map((s) => baumform(s, n))); }
 
   async laden(fortschritt) {
-    const d = this.d = await (await fetch('./welt/welt.json')).json(); fortschritt(.5);
+    document.fonts?.load?.('700 40px DINish').catch(() => {}); const d = this.d = await (await fetch('./welt/welt.json')).json(); fortschritt(.5);
     // Grobe Höhen für die ganze Stadt, die feinen kommen mit den Kacheln
     const roh = atob(d.hoehen), H = this.H = new Float32Array(d.gx * d.gz), G = d.grob, cx = (d.gx - 1) / G + 1, w = (i, j) => { const q = (j * cx + i) * 2; return (roh.charCodeAt(q) | roh.charCodeAt(q + 1) << 8) / 100; }; d.hoehen = null;
     for (let j = 0; j < d.gz; j++) { const b = Math.min(j / G | 0, (d.gz - 1) / G - 1), t = j / G - b; for (let i = 0; i < cx - 1; i++) { const l = w(i, b) * (1 - t) + w(i, b + 1) * t, k = w(i + 1, b) * (1 - t) + w(i + 1, b + 1) * t; for (let u = 0; u < G; u++) H[j * d.gx + i * G + u] = l + (k - l) * u / G; if (i === cx - 2) H[j * d.gx + d.gx - 1] = k; } }
@@ -177,7 +178,7 @@ export class Welt {
   get fertig() { return this.offen.size > 0 && !this.laedt && !this.arbeit && !this.reihe.some((e) => { const [a, b] = e.k.split('_').map(Number); return this.boden[b * this.d.nx + a].q < this.weite; }); }
   raus(k, e) {
     const [a, b] = k.split('_').map(Number), t = this.boden[b * this.d.nx + a]; if (t.nah) { t.m.geometry = t.fern; t.m.material = this.fernStoff; t.nah.dispose(); t.nah = null; }
-    if (e.gruppe) this.szene.remove(e.gruppe); e.gruppe?.traverse((o) => { if (o.isInstancedMesh) o.dispose(); else if (o.geometry && !o.userData.geteilt) o.geometry.dispose(); });
+    if (e.gruppe) this.szene.remove(e.gruppe); e.gruppe?.traverse((o) => { if (o.userData.eigen) { o.material.map.dispose(); o.material.dispose(); } if (o.isInstancedMesh) o.dispose(); else if (o.geometry && !o.userData.geteilt) o.geometry.dispose(); });
     for (const s of e.zellen) { const l = this.zellen.get(s)?.filter((q) => q.k !== e); if (l?.length) this.zellen.set(s, l); else this.zellen.delete(s); }
     this.offen.delete(k);
   }
@@ -298,6 +299,7 @@ export class Welt {
     }
   }
   ding(g, bau, e, [art, x, z, w, t]) {
+    if (art === 'autobahn') return aufstellen(this, g, bau, e, [art, x, z, w, t], F);
     const h = this.hoehe(x, z), tafel = (q, y, dr, vor = .055) => { for (const s of [0, Math.PI]) { const m = new THREE.Mesh(TAFEL, q.stoff); m.userData.geteilt = true; m.scale.set(q.b, q.h, 1); m.position.set(x + Math.sin(dr + s) * vor, y, z + Math.cos(dr + s) * vor); m.rotation.y = dr + s; g.add(m); } };
     const mast = (l, d = .08) => { bau.kasten(x, h - .3, z, d, l + .3, d, 0, F.mast); this.eintragen({ ax: x, az: z, bx: x, bz: z, r: .06, oben: h + l }, e); };
     if (art === 'strasse') { mast(3); t.forEach(([n, dr], i) => tafel(S.schild('strasse', [n]), h + 2.8 - i * .36, dr)); }

@@ -1,7 +1,7 @@
 // Große Karte, Minikarte und "Wo bin ich?".
 import { spreizen } from './finger.js';
 const FARBE = (r) => (r >= 8 ? '#e58a3a' : r >= 7 ? '#f3c766' : r >= 5 ? '#fbe9a0' : r >= 3 ? '#ffffff' : 'rgba(235,222,190,.75)'), BREIT = (r) => (r >= 8 ? 12 : r >= 5 ? 8 : r >= 4 ? 6 : r >= 3 ? 3.6 : 1.6);
-const SCHRIFT = 'Bahnschrift, "DIN Alternate", "Roboto Condensed", Arial, sans-serif';
+const SCHRIFT = 'Bahnschrift, DINish, "DIN Alternate", "Roboto Condensed", Arial, sans-serif';
 
 export class Karte {
   constructor(welt, gross, klein) {

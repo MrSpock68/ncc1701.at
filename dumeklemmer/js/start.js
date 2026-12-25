@@ -1,6 +1,6 @@
 // Startauswahl: links die Stadtkarte zum Anklicken, rechts die Stadtteile und die Straßensuche.
 import { spreizen } from './finger.js';
-const $ = (i) => document.getElementById(i), SCHRIFT = 'Bahnschrift, "DIN Alternate", "Roboto Condensed", Arial, sans-serif';
+const $ = (i) => document.getElementById(i), SCHRIFT = 'Bahnschrift, DINish, "DIN Alternate", "Roboto Condensed", Arial, sans-serif';
 const flach = (t) => t.toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/str(\.|asse)?$/, 'str').replace(/[^a-z0-9]/g, '');
 
 export class Startwahl {
