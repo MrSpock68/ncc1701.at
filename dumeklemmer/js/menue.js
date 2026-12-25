@@ -7,6 +7,8 @@ export const OPTIONEN = [
   ['feld', 'Sichtfeld', 'regler', 62, [45, 90, 1], (v) => v + '°'],
   ['anpassen', 'Auflösung sinkt, wenn es ruckelt', 'schalter', true],
   ['bps', 'Bilder pro Sekunde zeigen', 'schalter', false],
+  ['Stimmung'],
+  ['tageszeit', 'Tageszeit', 'wahl', 'tag', { tag: 'Tag', abend: 'Abend', nacht: 'Nacht', uhr: 'Wie draußen' }],
   ['Stadtplan und Navi'],
   ['plan', 'Größe', 'wahl', 'mittel', { aus: 'Aus', klein: 'Klein', mittel: 'Mittel', gross: 'Groß' }],
   ['drehen', 'Dreht sich mit', 'schalter', true],
@@ -22,7 +24,7 @@ const STANDARD = Object.fromEntries(OPTIONEN.filter((o) => o.length > 1).map((o)
 const TASTEN = [
   ['Zu Fuß', [['Laufen', 'W A S D', 'Linker Stick', 'Linker Daumen'], ['Sprinten', 'Umschalt', 'RT', 'Stick ganz ausziehen'], ['Springen', 'Leertaste', 'A', 'Springen'], ['Umsehen', 'Maus', 'Rechter Stick', 'Rechts wischen'], ['Einsteigen, aufsteigen', 'F', 'Y', 'Gelber Knopf']]],
   ['Mit Rad und Auto', [['Gas, Bremse', 'W, S', 'RT, LT', 'Pedale rechts'], ['Lenken', 'A, D', 'Linker Stick', 'Linker Daumen'], ['Handbremse', 'Leertaste', 'A'], ['Wenden', 'Q', 'Steuerkreuz runter', 'Wenden'], ['Kräftiger treten', 'Umschalt', 'RT'], ['Klingel, Hupe', 'E', 'X', 'Hupe'], ['Aussteigen', 'F', 'Y', 'Gelber Knopf']]],
-  ['Spiel', [['Direkt wechseln: Fuß, Rad, Auto', '1, 2, 3', 'LB, RB', 'Oben rechts'], ['Karte', 'M', 'Ansicht-Taste', 'Karte'], ['Pause', 'Esc', 'Menü-Taste', 'Pause'], ['Zurück auf die Straße', 'R', 'Steuerkreuz hoch', 'Zur Straße'], ['Kamera-Abstand', 'C', 'Rechter Stick drücken', 'Kamera'], ['Ton an, aus', 'N', 'In den Optionen']]],
+  ['Spiel', [['Direkt wechseln: Fuß, Rad, Auto', '1, 2, 3', 'LB, RB', 'Oben rechts'], ['Karte', 'M', 'Ansicht-Taste', 'Karte'], ['Pause', 'Esc', 'Menü-Taste', 'Pause'], ['Zurück auf die Straße', 'R', 'Steuerkreuz hoch', 'Zur Straße'], ['Kamera-Abstand', 'C', 'Rechter Stick drücken', 'Kamera'], ['Ton an, aus', 'N', 'In den Optionen'], ['Tag, Abend, Nacht', 'T', 'In den Optionen', 'In den Optionen']]],
 ];
 
 export class Menue {

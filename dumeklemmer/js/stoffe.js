@@ -1,5 +1,6 @@
 // Gemeinsame Materialien und gemalte Texturen.
 import * as THREE from 'three';
+import { LICHT, einsetzen } from './licht.js';
 
 const RAUSCHEN = `
 float zuf(vec2 p){p=mod(p,509.);p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -8,6 +9,7 @@ float korn(vec2 p){return rau(mat2(.8,.6,-.6,.8)*p)*.5+rau(mat2(.28,.96,-.96,.28
 
 function mitKoernung(m, koernung, vor = '') {
   m.onBeforeCompile = (s) => {
+    einsetzen(s);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWelt;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWelt=(modelMatrix*vec4(position,1.)).xyz;');
     if (vor) s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + vor);
@@ -114,7 +116,15 @@ function fassade() {
   return t;
 }
 export const wandStoff = new THREE.MeshLambertMaterial({ vertexColors: true, map: fassade() });
-wandStoff.onBeforeCompile = (s) => {
+wandStoff.onBeforeCompile = (s) => { // Fenster gehen abends einzeln an: jedes Feld der Fassade würfelt für sich, dazu Haus und Himmelsrichtung
+  einsetzen(s); s.uniforms.wach = LICHT.wach; s.uniforms.lichtZeit = LICHT.lichtZeit;
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+uniform float wach,lichtZeit;float wurf(vec3 p){p=fract(p*vec3(.1031,.11369,.13787));p+=dot(p,p.yzx+19.19);return fract((p.x+p.y)*p.z);}`)
+    .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+if(wach>.01){vec2 zelle=floor(vMapUv*4.+.0001);float fern=smoothstep(.35,1.1,max(fwidth(vMapUv.x),fwidth(vMapUv.y))*4.),haus=floor(dot(vColor.rgb,vec3(311.,173.,97.))+dot(floor(normalize(vNormal*mat3(viewMatrix))*3.+.5),vec3(7.,13.,29.)));
+float a=wurf(vec3(zelle+500.,haus)),b=wurf(vec3(zelle.yx+300.,haus+7.)),an=smoothstep(a-.015,a+.015,wach),glas=fas.a*(1.-smoothstep(.5,.62,dot(fas.rgb,vec3(.33))));
+vec3 warm=mix(vec3(1.,.5,.17),vec3(1.,.74,.4),b);if(b>.93)warm=vec3(.35,.55,1.)*(.7+.3*sin(lichtZeit*7.+a*50.)*sin(lichtZeit*3.1));
+totalEmissiveRadiance+=mix(warm*an*(.55+.6*b),vec3(1.,.62,.28)*wach*.7,fern)*mix(glas,fas.a*.55,fern)*(.75+.25*fract(vMapUv.y*4.));}`);
   s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'vec4 fas=texture2D(map,vMapUv);')
     .replace('#include <color_fragment>', 'diffuseColor.rgb*=mix(fas.rgb*vColor.rgb,fas.rgb,fas.a);');
 };

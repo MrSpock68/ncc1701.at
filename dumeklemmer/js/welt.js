@@ -4,9 +4,10 @@ import { Bau, farbe } from './bau.js';
 import { haus, hausEcht, ZIFFERN } from './haus.js';
 import * as S from './stoffe.js';
 import { aufstellen } from './autobahn.js';
+import { lampenStoff } from './licht.js';
 
 const ZELLE = 16;
-const F = Object.fromEntries(Object.entries({ asphalt: '#63656a', pflaster: '#8d8880', erde: '#8c7a5c', schotter: '#77706a', gehweg: '#a5a29b', wasser: '#4f7d8c', strich: '#e9e9e4', baustelle: '#a88d66',
+const F = Object.fromEntries(Object.entries({ asphalt: '#63656a', pflaster: '#8d8880', erde: '#8c7a5c', schotter: '#77706a', kies: '#9b9484', gras: '#7f8f4c', gehweg: '#a5a29b', wasser: '#4f7d8c', strich: '#e9e9e4', baustelle: '#a88d66',
   beton: '#a9a79f', gelaender: '#70777c', planke: '#b4babd', laerm: '#8fa8bc', laerm2: '#7f9ab0', schiene: '#4c4642', hecke: '#4c6b35', mauer: '#99948a', zaun: '#8b7355', mast: '#888d90', holz: '#80603f', gelb: '#f2c400', notruf: '#e8761a', rot: '#c22f2a', gruen: '#2f9e55', dunkel: '#24282b' }).map(([k, v]) => [k, farbe(v)]));
 const RANG = { motorway: 9, motorway_link: 8, trunk: 8, primary: 7, secondary: 6, tertiary: 5, unclassified: 4, residential: 4, living_street: 4, pedestrian: 3, service: 3, track: 2, cycleway: 2, construction: 1 };
 
@@ -35,7 +36,7 @@ function baumform(stufe, art) { // art: 0 Laubbaum, 1 Nadelbaum, 2 Busch
 const NUMMER = S.nummernStoff(ZIFFERN);
 
 export class Welt {
-  constructor(szene) { this.szene = szene; this.zellen = new Map(); this.offen = new Map(); this.reihe = []; this.laedt = 0; this.weite = 1400; this.stufen = [320, 900]; this.baeume = [0, 1, 2].map((n) => [0, 1, 2].map((s) => baumform(s, n))); }
+  constructor(szene) { this.lampenStand = 0; this.szene = szene; this.zellen = new Map(); this.offen = new Map(); this.reihe = []; this.laedt = 0; this.weite = 1400; this.stufen = [320, 900]; this.baeume = [0, 1, 2].map((n) => [0, 1, 2].map((s) => baumform(s, n))); }
 
   async laden(fortschritt) {
     document.fonts?.load?.('700 40px DINish').catch(() => {}); const d = this.d = await (await fetch('./welt/welt.json')).json(); fortschritt(.5);
@@ -180,7 +181,7 @@ export class Welt {
     const [a, b] = k.split('_').map(Number), t = this.boden[b * this.d.nx + a]; if (t.nah) { t.m.geometry = t.fern; t.m.material = this.fernStoff; t.nah.dispose(); t.nah = null; }
     if (e.gruppe) this.szene.remove(e.gruppe); e.gruppe?.traverse((o) => { if (o.userData.eigen) { o.material.map.dispose(); o.material.dispose(); } if (o.isInstancedMesh) o.dispose(); else if (o.geometry && !o.userData.geteilt) o.geometry.dispose(); });
     for (const s of e.zellen) { const l = this.zellen.get(s)?.filter((q) => q.k !== e); if (l?.length) this.zellen.set(s, l); else this.zellen.delete(s); }
-    this.offen.delete(k);
+    this.offen.delete(k); if (e.lampen?.length) this.lampenStand++;
   }
 
   band(bau, k, b, f, rueck, decks) { // Band, das dem Gelände folgt
@@ -199,7 +200,7 @@ export class Welt {
       if (vor) for (let s = 0; s < m; s++) bau.viereck(r[s], vor[s], vor[s + 1], r[s + 1], f);
       vor = r; reihen.push(r);
     }
-    if (rueck) for (const [q, r] of [[p[0], reihen[0]], [p.at(-1), reihen.at(-1)]]) for (let i = 0; i < 18; i++) { // runde Enden schließen Kreuzungen
+    if (rueck) for (const [q, r] of [[p[0], reihen[0]], [p.at(-1), reihen.at(-1)]].filter((_, i) => rueck === true || rueck[i])) for (let i = 0; i < 18; i++) { // runde Enden schließen Kreuzungen
       const e = (w) => { const X = q[0] + Math.cos(w) * b / 2, Z = q[1] + Math.sin(w) * b / 2; return [X, this.hoehe(X, Z) + .03, Z]; }, w = i * Math.PI / 9; bau.dreieck([q[0], this.hoehe(q[0], q[1]) + .03, q[1]], e(w + Math.PI / 9), e(w), f);
     }
     return reihen;
@@ -222,11 +223,11 @@ export class Welt {
     }
     // Wege von unten nach oben: Bach, Gehweg, Erde, Asphalt, Striche
     for (const [a, b, k] of j.z) if (a === 'bach') this.band(unter, k, b, F.wasser, true);
-    for (const [, b, , geh, , k] of j.s) if (geh) this.band(unter, k, b + 3.4, F.gehweg, false); // ohne runde Enden, sonst ragt der Gehweg über die Querstraße
-    for (const [art, b, belag, , , k, decks] of [...j.s].sort((p, q) => (RANG[p[0]] ?? 1) + (p[2] ? 0 : .5) - (RANG[q[0]] ?? 1) - (q[2] ? 0 : .5))) {
+    for (const [, b, , geh, , k] of j.s) if (geh & 1) this.band(unter, k, b + 3.4, F.gehweg, false); // ohne runde Enden, sonst ragt der Gehweg über die Querstraße
+    for (const [art, b, belag, ende, , k, decks] of [...j.s].sort((p, q) => (RANG[p[0]] ?? 1) + (p[2] ? 0 : .5) - (RANG[q[0]] ?? 1) - (q[2] ? 0 : .5))) {
       if (++takt % 3 === 0) yield; if (art === 'motorway' || art === 'motorway_link') this.bahnEin(e, art, b, k, decks);
-      const f = art === 'construction' ? F.baustelle : [F.asphalt, F.pflaster, F.erde, F.schotter][belag];
-      if (!decks) { this.band((RANG[art] ?? 1) < 3 ? (belag > 1 ? erde : unter) : weg, k, b, f, art !== 'rail'); if (art === 'rail') this.gleis(hoch, k); continue; }
+      const f = art === 'construction' ? F.baustelle : [F.asphalt, F.pflaster, F.erde, F.schotter, F.kies, F.gras][belag];
+      if (!decks) { this.band(belag > 1 ? erde : (RANG[art] ?? 1) < 3 ? unter : weg, k, b, f, art !== 'rail' && [!(ende & 2), !(ende & 4)]); if (art === 'rail') this.gleis(hoch, k); continue; }
       // Belag: 6 cm über der Platte, zu den Enden hin auslaufend. Gezeichnet und befahren wird dieselbe Höhe, sonst versinken die Räder
       const lage = [0]; for (let i = 2; i < k.length; i += 2) lage.push(lage.at(-1) + Math.hypot(k[i] - k[i - 2], k[i + 1] - k[i - 1])); const belagh = decks.map((h, i) => h + .06 * Math.min(1, Math.min(lage[i], lage.at(-1) - lage[i]) / 4));
       // Wo die Platte auf festem Boden aufliegt, kann eine Geländespitze durchragen: dort das Gelände mit Asphalt übermalen
@@ -240,6 +241,7 @@ export class Welt {
       for (let i = 0; i < k.length / 2 - 1; i++) this.eintragen({ deck: true, ax: k[i * 2], az: k[i * 2 + 1], bx: k[i * 2 + 2], bz: k[i * 2 + 3], ah: belagh[i], bh: belagh[i + 1], w: b / 2 + .3 }, e, b);
       if (art === 'rail') this.gleis(hoch, k, decks);
     }
+    for (const t of j.t ?? []) this.tunnel(g, beton, e, t);
     for (const k of j.a ?? []) { // asphaltierte Zwickel und Ecken
       const v = []; for (let i = 0; i < k.length; i += 2) v.push(new THREE.Vector2(k[i], k[i + 1])); const h = v.map((p) => [p.x, this.hoehe(p.x, p.y) + .03, p.y]); let t; try { t = THREE.ShapeUtils.triangulateShape(v, []); } catch { continue; }
       for (let [a, b, c] of t) { if ((v[b].x - v[a].x) * (v[c].y - v[a].y) - (v[b].y - v[a].y) * (v[c].x - v[a].x) > 0) [b, c] = [c, b]; weg.dreieck(h[a], h[b], h[c], F.asphalt); }
@@ -247,8 +249,10 @@ export class Welt {
     yield; for (const [ax, az, bx, bz] of j.w) this.band(strich, [ax, az, bx, bz], .14, F.strich, false);
     yield; for (const [a, k] of j.l ?? []) this.planke(a === 2 ? beton : hoch, e, a, k);
     for (const [a, h, k] of j.z) if (a !== 'bach') this.zaun(glatt, a, h, k, e);
+    e.lampen = []; for (let i = 0; i < (j.u?.length ?? 0); i += 4) this.laterne(glatt, e, ...j.u.slice(i, i + 4)); yield;
     e.ampel = { p: [], u: [], a: [], p2: [], u2: [], a2: [] }; for (const n of j.n) this.ding(g, glatt, e, n);
     if (e.ampel.p.length) for (const [k, stoff] of [['', S.ampelStoff], ['2', S.maennchenStoff]]) { const q = new THREE.BufferGeometry(); for (const [n, l, m] of [['position', 'p' + k, 3], ['uv', 'u' + k, 2], ['art', 'a' + k, 3]]) q.setAttribute(n, new THREE.Float32BufferAttribute(e.ampel[l], m)); const m = new THREE.Mesh(q, stoff); m.matrixAutoUpdate = false; m.renderOrder = 1; g.add(m); } e.ampel = null;
+    if (e.lampen.length) { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(e.lampen.flatMap(([x, y, z, t, k]) => [x, y + k, z]), 3)); const m = new THREE.Points(q, lampenStoff); m.matrixAutoUpdate = false; m.renderOrder = 2; g.add(m); this.lampenStand++; }
     yield; dazu(wand, S.wandStoff, true); yield; dazu(dach, S.dachStoff, true); yield; dazu(glatt, S.glattStoff, true); dazu(nummer, NUMMER, false); yield; dazu(hoch, S.glattStoff, true); dazu(beton, S.betonStoff, true); dazu(deck, S.deckStoff, true); dazu(erde, S.wegStoff, false, -1.3); dazu(unter, S.wegStoff, false, -1.2); dazu(weg, S.wegStoff, false, -1); dazu(strich, S.wegStoff, false, -.8); // nach dem Gelände, vor allem anderen: so übermalt die Straße keine Reifen und Füße
     yield; yield* this.wald(e, g, j.b); yield;
     { const t = this.boden[kb * this.d.nx + ka], f = t.nah = this.gelaende(ka, kb, 1, true); t.m.geometry = f; this.bildFuer(ka, kb).then((s) => { if (t.nah === f) t.m.material = s; }); }
@@ -298,6 +302,27 @@ export class Welt {
       }
     }
   }
+  /** Tunnel durch einen Damm: Röhre, Portale und obendrauf die Decke mit den alten Geländehöhen */
+  tunnel(g, bau, e, [b, licht, R, f0, f1, roh]) {
+    const V = [-1, -.66, -.33, 0, .33, .66, 1], n = roh.length / 11, w = b / 2 + .55, { d } = this, Z = []; for (let i = 0; i < n; i++) { const [x, z, nx, nz, ...h] = roh.slice(i * 11, i * 11 + 11), y = f0 + (f1 - f0) * i / (n - 1), p = (o, v) => [x + nx * o, v, z + nz * o]; Z.push({ x, z, y, decke: y + licht, p, h: h.map((v, k) => (Math.abs(V[k]) * R < w + 1.5 ? Math.max(v, y + licht + .3) : v)) }); }
+    const pos = [], uv = [], no = [], U = (q) => { pos.push(...q); uv.push((q[0] + d.hx) / (2 * d.hx), (q[2] + d.hz) / (2 * d.hz)); no.push(0, 1, 0); };
+    for (let i = 1; i < n; i++) { const a = Z[i - 1], c = Z[i]; for (let k = 1; k < 7; k++) { const A = a.p(V[k - 1] * R, a.h[k - 1]), B = a.p(V[k] * R, a.h[k]), C = c.p(V[k] * R, c.h[k]), D = c.p(V[k - 1] * R, c.h[k - 1]); for (const q of [A, B, C, A, C, D]) U(q); }
+      for (const s of [1, -1]) { const A = a.p(w * s, a.y - .4), B = c.p(w * s, c.y - .4), C = c.p(w * s, c.decke), D = a.p(w * s, a.decke); bau.viereck(A, B, C, D, F.beton); bau.viereck(B, A, D, C, F.beton); this.eintragen({ planke: true, ax: A[0], az: A[2], bx: B[0], bz: B[2], unten: Math.min(a.y, c.y) - 1, oben: Math.min(a.decke, c.decke) - .3 }, e, 1); }
+      const A = a.p(-w, a.decke), B = a.p(w, a.decke), C = c.p(w, c.decke), D = c.p(-w, c.decke); bau.viereck(A, B, C, D, F.beton); bau.viereck(B, A, D, C, F.beton);
+      this.eintragen({ deck: true, ax: a.x, az: a.z, bx: c.x, bz: c.z, ah: a.h[3], bh: c.h[3], w: R }, e, R); this.eintragen({ bahn: false, deck: true, roehre: true, ax: a.x, az: a.z, bx: c.x, bz: c.z, ah: -1e4, bh: -1e4, w, yu: Math.min(a.y, c.y), yo: Math.min(a.decke, c.decke) }, e, w); }
+    for (const q of [Z[0], Z[n - 1]]) { const wand = (o1, o2, u1, u2, v1, v2) => { const A = q.p(o1, u1), B = q.p(o2, u2), C = q.p(o2, v2), D = q.p(o1, v1); bau.viereck(A, B, C, D, F.beton); bau.viereck(B, A, D, C, F.beton); }, hoch = (o) => { const t = (o / R + 1) / 2 * 6, i = Math.min(5, t | 0); return q.h[i] + (q.h[i + 1] - q.h[i]) * (t - i); };
+      for (const s of [1, -1]) { const P = [w, R * .33, R * .66, R].filter((v, i) => !i || v > w); for (let i = 1; i < P.length; i++) wand(P[i - 1] * s, P[i] * s, q.y - 1, q.y - 1, Math.max(hoch(P[i - 1] * s), q.y) + .12, Math.max(hoch(P[i] * s), q.y) + .12); const A = q.p(w * s, 0), B = q.p(R * s, 0); this.eintragen({ planke: true, ax: A[0], az: A[2], bx: B[0], bz: B[2], unten: q.y - 1, oben: Math.min(q.decke, hoch(R * s), hoch(w * s)) - .4 }, e, 1); }
+      wand(-w, w, q.decke, q.decke, Math.max(hoch(-w), q.decke + .3) + .12, Math.max(hoch(w), q.decke + .3) + .12); }
+    const q = new THREE.BufferGeometry(); for (const [m, l, k] of [['position', pos, 3], ['uv', uv, 2], ['normal', no, 3]]) q.setAttribute(m, new THREE.Float32BufferAttribute(l, k)); q.computeVertexNormals(); { const N = q.attributes.normal; for (let i = 0; i < N.count; i++) if (N.getY(i) < 0) N.setXYZ(i, -N.getX(i), -N.getY(i), -N.getZ(i)); } const m = new THREE.Mesh(q, this.deckelStoff ??= Object.assign(S.bodenStoff(this.fernStoff.map), { side: THREE.DoubleSide })); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; g.add(m);
+  }
+  /** Tunneldecke über einem Punkt, der in der Röhre liegt, sonst null */
+  tunneldecke(x, z, y) { for (const e of this.zellen.get(this.schluessel(x, z)) ?? []) { if (!e.roehre || y < e.yu - 1 || y > e.yo) continue; const dx = e.bx - e.ax, dz = e.bz - e.az, t = ((x - e.ax) * dx + (z - e.az) * dz) / (dx * dx + dz * dz || 1); if (t > -.05 && t < 1.05 && Math.hypot(e.ax + dx * t - x, e.az + dz * t - z) < e.w + .3) return e.yo; } return null; }
+  /** Straßenlaterne; Typ 0 Wohnstraße, 1 Hauptstraße mit Ausleger, 2 Fuß- und Radweg. Der Lampenkopf leuchtet über e.lampen */
+  laterne(bau, e, x, z, w, typ) {
+    const h = this.hoehe(x, z), S = Math.sin(w), C = Math.cos(w), H = [4.6, 7.6, 3.5][typ], arm = [.7, 1.7, 0][typ], X = x + S * arm, Z = z + C * arm; bau.kasten(x, h - .3, z, typ === 1 ? .14 : .1, H + .3, typ === 1 ? .14 : .1, w, F.mast);
+    if (arm) { bau.kasten(x + S * arm / 2, h + H - .08, z + C * arm / 2, .07, .07, arm, w, F.mast); bau.kasten(X, h + H - .1, Z, .26, .12, .55, w, F.dunkel); bau.kasten(X, h + H - .13, Z, .2, .04, .45, w, F.strich); } else { bau.kasten(x, h + H - .05, z, .26, .28, .26, w, F.strich); bau.kasten(x, h + H + .23, z, .4, .06, .4, w, F.dunkel); }
+    this.eintragen({ planke: true, ax: x, az: z, bx: x, bz: z, r: .06, unten: h - 1, oben: h + 3 }, e); e.lampen.push([X, h, Z, typ, H - .15]);
+  }
   ding(g, bau, e, [art, x, z, w, t]) {
     if (art === 'autobahn') return aufstellen(this, g, bau, e, [art, x, z, w, t], F);
     const h = this.hoehe(x, z), tafel = (q, y, dr, vor = .055) => { for (const s of [0, Math.PI]) { const m = new THREE.Mesh(TAFEL, q.stoff); m.userData.geteilt = true; m.scale.set(q.b, q.h, 1); m.position.set(x + Math.sin(dr + s) * vor, y, z + Math.cos(dr + s) * vor); m.rotation.y = dr + s; g.add(m); } };
@@ -321,7 +346,7 @@ export class Welt {
         if (art === 'tor') { const l = Math.min(2, o), [U, V] = P(s * 1.02, l), yu = this.hoehe(U, V); for (const v of [.25, .65, 1.05]) bau.strecke([X, y + v, Z], [U, yu + v, V], .06, F.gelaender); bau.kasten(U, yu + .2, V, .06, .9, .06, w, F.gelaender); }
         else for (let i = 0; i < 5; i++) { const q = (n) => { const d = n * t[0] / 5; return [X - C * d * .3, y + 1.1 + d * .95, Z + Q * d * .3]; }; bau.strecke(q(i), q(i + 1), .1, i % 2 ? F.strich : F.rot); } }
     }
-    else if (art === 'street_lamp') { mast(5.2, .1); bau.kasten(x + Math.sin(w) * .5, h + 5.1, z + Math.cos(w) * .5, .2, .12, 1.1, w, F.mast); }
+    else if (art === 'street_lamp') this.laterne(bau, e, x, z, w, 0);
     else if (art === 'ampel') { // t: Versatz in Sekunden, Fußgängerampel, Länge des Auslegers
       const X0 = x, Z0 = z, H0 = h, S = Math.sin(w), C = Math.cos(w), kopf = (X, Y, Z) => { // Kontrastblende, Gehäuse, drei Schuten und Lampen; oben Rot
         bau.kasten(X - S * .06, Y - .1, Z - C * .06, .56, 1.24, .03, w, F.strich); bau.kasten(X - S * .085, Y - .1, Z - C * .085, .56, 1.24, .02, w, F.dunkel); bau.kasten(X - S * .04, Y - .07, Z - C * .04, .5, 1.18, .03, w, F.dunkel); bau.kasten(X + S * .06, Y, Z + C * .06, .32, 1.02, .22, w, F.dunkel);

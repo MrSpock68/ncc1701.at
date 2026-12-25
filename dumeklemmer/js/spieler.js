@@ -128,7 +128,7 @@ export class Spieler {
     if (f !== 'fuss' && this.ruhe > .9 && abs(this.tempo) > .8) { const r = this.tempo < -1 ? this.richtung + PI : this.richtung; this.kw = dreh(this.kw + dreh(r - this.kw) * (1 - exp(-dt * 3.2))); this.kh += (.24 - this.kh) * (1 - exp(-dt * 1.2)); }
     const a = (this.blick ??= new THREE.Vector3()); const z = new THREE.Vector3(this.p.x, this.p.y + hoch, this.p.z); if (this.sprung) a.copy(z); else { a.x = z.x; a.z = z.z; a.y += (z.y - a.y) * (1 - exp(-dt * 14)); }
     const c = cos(this.kh), b = new THREE.Vector3(a.x - sin(this.kw) * c * ab, a.y + sin(this.kh) * ab, a.z - cos(this.kw) * c * ab), s = this.w.sicht(a, b), w = s < 1 ? max(.12, s - .35 / ab) : 1;
-    this.fern = this.sprung || w < this.fern ? w : this.fern + (w - this.fern) * (1 - exp(-dt * 4)); b.lerpVectors(a, b, this.fern); b.y = max(b.y, this.w.grund(b.x, b.z, b.y) + .45);
+    this.fern = this.sprung || w < this.fern ? w : this.fern + (w - this.fern) * (1 - exp(-dt * 4)); b.lerpVectors(a, b, this.fern); b.y = max(b.y, this.w.grund(b.x, b.z, b.y) + .45); { const c = this.w.tunneldecke(this.p.x, this.p.z, this.p.y + .5) ?? this.w.tunneldecke(b.x, b.z, this.p.y + .5); if (c !== null) b.y = min(b.y, c - .3); }
     this.k.position.copy(b); this.k.lookAt(a); const fv = this.feld + (f === 'auto' ? min(16, abs(this.tempo) * .35) : 0); if (abs(fv - this.k.fov) > .05) { this.k.fov = fv; this.k.updateProjectionMatrix(); } this.sprung = false;
   }
 }

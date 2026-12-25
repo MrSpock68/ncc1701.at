@@ -46,12 +46,13 @@ export function fahrrad() {
   let p = 0;
   return { o: w, lenker: l, griffe, pedale, rollen(dt, v, tritt) { raeder.forEach((r) => { r.rotation.x += v * dt / .35; }); if (tritt) p += dt * (3 + Math.abs(v) * .7); k.rotation.x = p; return p; } };
 }
+export const SCHEINWERFER = M('#fff6d8', { emissive: '#bfae78' }), RUECKLICHT = M('#a8120f', { emissive: '#5a0705' });
 export function auto() {
   const w = gruppe(), a = gruppe(w); const profil = (p, b, m, y, bev = .06) => { const s = new THREE.Shape(); p.forEach(([x, z], i) => (i ? s.lineTo(x, z) : s.moveTo(x, z))); s.closePath(); const g = new THREE.ExtrudeGeometry(s, { depth: b - 2 * bev, bevelEnabled: true, bevelSize: bev, bevelThickness: bev, bevelSegments: 3 }); g.translate(0, 0, -(b / 2 - bev)); g.rotateY(-Math.PI / 2); return netz(g, m, 0, y, 0, a); };
   profil([[-1.95, .32], [1.95, .32], [2.02, .62], [1.85, .82], [.95, .95], [-1.9, .98], [-2.02, .7]], 1.74, LACK, 0);
   profil([[.98, .93], [.28, 1.4], [-1.25, 1.42], [-1.88, .95]], 1.5, GLAS, 0, .09); profil([[.18, 1.44], [-1.2, 1.46], [-1.22, 1.5], [.1, 1.5]], 1.36, LACK, 0, .04);
   for (const s of [-1, 1]) { stab(a, [s * .74, .95, 1], [s * .7, 1.46, .22], .035, LACK); stab(a, [s * .74, .95, -1.86], [s * .7, 1.46, -1.22], .05, LACK); stab(a, [s * .8, .95, -.4], [s * .74, 1.46, -.45], .035, LACK);
-    netz(new THREE.SphereGeometry(.14, 12, 8), M('#fff6d8', { emissive: '#bfae78' }), s * .62, .68, 1.97, a).scale.set(1.3, .8, .4); netz(new THREE.BoxGeometry(.32, .14, .06), M('#a8120f', { emissive: '#5a0705' }), s * .66, .78, -2.05, a); netz(new THREE.BoxGeometry(.16, .12, .1), LACK, s * .98, 1, .72, a); }
+    netz(new THREE.SphereGeometry(.14, 12, 8), SCHEINWERFER, s * .62, .68, 1.97, a).scale.set(1.3, .8, .4); netz(new THREE.BoxGeometry(.32, .14, .06), RUECKLICHT, s * .66, .78, -2.05, a); netz(new THREE.BoxGeometry(.16, .12, .1), LACK, s * .98, 1, .72, a); }
   netz(new THREE.BoxGeometry(1.5, .12, .08), GUMMI, 0, .42, 2.05, a);
   const l = document.createElement('canvas'); l.width = 520; l.height = 112; const g = l.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 520, 112); g.fillStyle = '#1a4aa8'; g.fillRect(0, 0, 52, 112); g.fillStyle = '#fff'; g.font = '700 34px Arial'; g.textAlign = 'center'; g.fillText('D', 26, 98); g.fillStyle = '#111'; g.font = '700 88px Bahnschrift, Arial'; g.fillText('ME·RA 40', 286, 88, 440);
   const t = new THREE.CanvasTexture(l); t.colorSpace = THREE.SRGBColorSpace; const s = M('#fff', { map: t }), v = netz(new THREE.PlaneGeometry(.52, .112), s, 0, .55, 2.1, a), hi = netz(new THREE.PlaneGeometry(.52, .112), s, 0, .55, -2.1, a); hi.rotation.y = Math.PI; v.position.z = 2.12;
