@@ -39,8 +39,9 @@ export class Spieler {
     if (e.bx || e.by || e.sx || e.sy) this.ruhe = 0; else this.ruhe += dt;
     this.kw = dreh(this.kw - e.bx - e.sx * 2.6 * dt); this.kh = begr(this.kh + e.by + e.sy * 1.7 * dt, -.25, 1.3); if (e.rad) this.weite = begr(this.weite * (1 + e.rad * .12), .5, 3);
     if (e.neu.has('kamera')) this.weite = this.weite < 1.3 ? 1.7 : this.weite < 2 ? 2.6 : 1;
+    if (e.neu.has('wenden')) { if (this.art === 'fuss') { this.kw = dreh(this.kw + PI); this.richtung = dreh(this.richtung + PI); } else if (!this.wende) { this.wende = PI; this.wendeS = e.x > .2 ? -1 : 1; } } if (this.art === 'fuss') this.wende = 0; if (this.wende) e = { ...e, x: 0, y: 0, gas: 0, bremse: 0, hand: 0, schnell: 0 };
     const n = max(1, Math.ceil(max(abs(this.tempo), 5) * dt / .35)); for (let i = 0; i < n; i++) {
-      const vor = { x: this.p.x, y: this.p.y + .5, z: this.p.z }; this[{ fuss: 'laufen', rad: 'radfahren', auto: 'autofahren' }[this.art]](dt / n, e);
+      const vor = { x: this.p.x, y: this.p.y + .5, z: this.p.z }; if (this.wende) this.wenden(dt / n); this[{ fuss: 'laufen', rad: 'radfahren', auto: 'autofahren' }[this.art]](dt / n, e);
       if (this.art !== 'auto') { // auf die Autobahn geht es nur mit dem Auto
         const b = this.w.bahn(this.p.x, this.p.z, this.p.y); if (b) { this.amRand = b.tief > 1.2 ? 'tief' : 'rand'; this.p.x += b.x * b.tief; this.p.z += b.z * b.tief; if (this.art === 'rad') this.tempo *= .9; }
       }
@@ -52,6 +53,11 @@ export class Spieler {
     else if (this.art === 'rad') { this.fahrrad.rollen(dt, this.tempo, e.gas > .1 || e.y > .1); this.fahrrad.lenker.rotation.y = this.lenk; this.mensch.o.position.set(0, 0, -.24); this.mensch.radeln(this.fahrrad); }
     else this.auto.rollen(dt, this.tempo, this.lenk);
     const o = this.modell[this.art].o; o.position.copy(this.p); o.rotation.set(this.neig[0], this.richtung, this.neig[1]); this.kamera(dt);
+  }
+  /** Auf der Stelle umdrehen: erst bremsen, dann schwenkt die Kamera mit */
+  wenden(dt) {
+    const b = exp(-dt * 6); this.tempo *= b; this.v.x *= b; this.v.z *= b; if (abs(this.tempo) > 2.5) return; const d = min(this.wende, dt * 3.2) * this.wendeS; this.wende -= abs(d); if (this.wende < 1e-4) this.wende = 0;
+    this.richtung = dreh(this.richtung + d); this.kw = dreh(this.kw + d); this.v.x = sin(this.richtung) * this.tempo; this.v.z = cos(this.richtung) * this.tempo;
   }
   senkrecht(dt, neu) { // Boden halten oder fallen
     const p = this.p, h = this.w.grund(p.x, p.z, p.y);
@@ -83,10 +89,11 @@ export class Spieler {
     const gas = max(e.gas, max(0, e.y)), br = max(e.bremse, max(0, -e.y)), st = this.steigung(.6);
     if (!this.luft) {
       const top = e.schnell ? 12.5 : 8; if (gas > .05 && this.tempo < top * gas) this.tempo += (e.schnell ? 4 : 2.8) * gas * dt * (1 - max(0, this.tempo) / (top * 1.4));
-      if (br > .05) this.tempo = this.tempo > .3 ? max(0, this.tempo - 8 * br * dt) : max(-1.5, this.tempo - 2 * dt); if (e.hand) this.tempo -= sign(this.tempo) * min(abs(this.tempo), 9 * dt);
+      if (br > .05) this.tempo = this.tempo > .3 ? max(0, this.tempo - 8 * br * dt) : max(-2.4, this.tempo - 3 * dt); if (e.hand) this.tempo -= sign(this.tempo) * min(abs(this.tempo), 9 * dt);
       this.tempo -= sin(st) * 5 * dt; this.tempo -= this.tempo * abs(this.tempo) * .006 * dt + sign(this.tempo) * min(abs(this.tempo), .22 * dt);
     }
     const z = -this.lenkwunsch(dt, e.x, e.analog) * .62 / (1 + abs(this.tempo) * .16); this.lenk += (z - this.lenk) * (1 - exp(-dt * 7)); this.richtung = dreh(this.richtung + this.tempo * Math.tan(this.lenk) / 1.07 * dt);
+    if (!this.luft && abs(this.tempo) < 1.4 && abs(e.x) > .1) { const d = -e.x * 2 * (1 - abs(this.tempo) / 1.4) * dt; this.richtung = dreh(this.richtung + d); this.kw = dreh(this.kw + d); } // im Stand das Rad herumheben
     this.p.x += sin(this.richtung) * this.tempo * dt; this.p.z += cos(this.richtung) * this.tempo * dt; this.prall(.45, .5); this.senkrecht(dt);
     const g = 1 - exp(-dt * 9), kipp = -begr(atan2(this.tempo * this.tempo * Math.tan(this.lenk) / 1.07, 9.81), -.6, .6); this.neig[0] += (-st - this.neig[0]) * g; this.neig[1] += (kipp - this.neig[1]) * g;
   }

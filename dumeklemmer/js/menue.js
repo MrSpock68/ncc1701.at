@@ -20,7 +20,7 @@ export const OPTIONEN = [
 const STANDARD = Object.fromEntries(OPTIONEN.filter((o) => o.length > 1).map((o) => [o[0], o[3]]));
 const TASTEN = [
   ['Zu Fuß', [['Laufen', 'W A S D', 'Linker Stick', 'Linker Daumen'], ['Sprinten', 'Umschalt', 'RT', 'Stick ganz ausziehen'], ['Springen', 'Leertaste', 'A', 'Springen'], ['Umsehen', 'Maus', 'Rechter Stick', 'Rechts wischen'], ['Einsteigen, aufsteigen', 'F', 'Y', 'Gelber Knopf']]],
-  ['Mit Rad und Auto', [['Gas, Bremse', 'W, S', 'RT, LT', 'Pedale rechts'], ['Lenken', 'A, D', 'Linker Stick', 'Linker Daumen'], ['Handbremse', 'Leertaste', 'A'], ['Kräftiger treten', 'Umschalt', 'RT'], ['Klingel, Hupe', 'E', 'X', 'Hupe'], ['Aussteigen', 'F', 'Y', 'Gelber Knopf']]],
+  ['Mit Rad und Auto', [['Gas, Bremse', 'W, S', 'RT, LT', 'Pedale rechts'], ['Lenken', 'A, D', 'Linker Stick', 'Linker Daumen'], ['Handbremse', 'Leertaste', 'A'], ['Wenden', 'Q', 'Steuerkreuz runter', 'Wenden'], ['Kräftiger treten', 'Umschalt', 'RT'], ['Klingel, Hupe', 'E', 'X', 'Hupe'], ['Aussteigen', 'F', 'Y', 'Gelber Knopf']]],
   ['Spiel', [['Direkt wechseln: Fuß, Rad, Auto', '1, 2, 3', 'LB, RB', 'Oben rechts'], ['Karte', 'M', 'Ansicht-Taste', 'Karte'], ['Pause', 'Esc', 'Menü-Taste', 'Pause'], ['Zurück auf die Straße', 'R', 'Steuerkreuz hoch', 'Zur Straße'], ['Kamera-Abstand', 'C', 'Rechter Stick drücken', 'Kamera'], ['Ton an, aus', 'N', 'In den Optionen']]],
 ];
 

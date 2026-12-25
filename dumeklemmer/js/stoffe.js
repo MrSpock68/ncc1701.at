@@ -28,6 +28,48 @@ const ASPHALT = `
     diffuseColor.rgb*=.93+.14*rau(vWelt.xz*.4);
     diffuseColor.rgb*=1.+nah*(korn(vWelt.xz*24.)-.5)*.3;`;
 // Die Straße rückt in der Tiefe 6 % auf die Kamera zu, ohne auf dem Bild zu wandern: So sticht kein Gras durch die Fahrbahn.
+// Ampellichter: ein Viereck je Lampe, Lichtkern und Schein. Alle schalten nach derselben Uhr, jede Kreuzung mit eigenem Versatz.
+// Umlauf 40 s: Grün 0-14, Gelb bis 17, Rot, Rot-Gelb ab 38.5; der Querverkehr läuft 20 s versetzt. Fußgängerampeln: lange Grün.
+export const ampelZeit = { value: 0 };
+export const ampelStoff = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), zeit: ampelZeit },
+  vertexShader: `attribute vec3 art;varying vec2 vU;varying float vAn;varying vec3 vF;uniform float zeit;
+#include <fog_pars_vertex>
+void main(){float p=mod(zeit+art.x,40.),g=art.y>.5?22.:14.,r=g+3.,l=art.z;vAn=l<.5?step(r,p):l<1.5?max(step(g,p)*step(p,r),step(38.5,p)):step(p,g);
+vF=l<.5?vec3(1.,.09,.05):l<1.5?vec3(1.,.66,.05):vec3(.1,.95,.42);vU=uv;vec4 mvPosition=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mvPosition;
+#include <fog_vertex>
+}`,
+  fragmentShader: `varying vec2 vU;varying float vAn;varying vec3 vF;
+#include <fog_pars_fragment>
+void main(){float r=length(vU);if(r>1.)discard;float kern=1.-smoothstep(.36,.4,r),schein=pow(1.-r,2.2)*.75*vAn;vec3 c=mix(vF*.13+.015,mix(vF,vec3(1.),.38*(1.-smoothstep(0.,.3,r))),vAn);gl_FragColor=vec4(mix(vF,c,kern),max(kern,schein));
+#include <colorspace_fragment>
+#include <fog_fragment>
+}` });
+ampelStoff.uniforms.zeit = ampelZeit;
+// Die Ratinger Ampelmännchen: Rot hat sich den Daumen geklemmt, Grün marschiert mit Rucksack los (zwei Schrittbilder)
+const maennchen = (() => {
+  const l = document.createElement('canvas'); l.width = 384; l.height = 128; const g = l.getContext('2d'); g.lineCap = g.lineJoin = 'round'; g.fillStyle = g.strokeStyle = '#fff';
+  const kreis = (x, y, r) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }, zug = (b, ...p) => { g.lineWidth = b; g.beginPath(); p.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y)); g.stroke(); };
+  { kreis(56, 30, 12); g.fillRect(41, 19, 30, 6); g.beginPath(); g.arc(56, 20, 12, Math.PI, 0); g.fill(); zug(20, [56, 54], [56, 76]); zug(9, [51, 80], [49, 108], [42, 108]); zug(9, [61, 80], [63, 108], [70, 108]); // steht da
+    zug(8, [47, 52], [35, 64], [46, 74]); zug(8, [65, 52], [80, 62], [88, 48]); zug(13, [88, 46], [88, 30]); for (const [a, b, c, d] of [[88, 15, 88, 9], [100, 21, 105, 16], [104, 34, 111, 34], [76, 19, 72, 14]]) zug(4, [a, b], [c, d]); // und der Daumen pocht
+    g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.ellipse(56, 35, 3.5, 3, 0, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over'; }
+  for (const s of [0, 1]) { g.save(); g.translate(128 + s * 128, s * 2); kreis(66, 27, 12); g.beginPath(); g.arc(65, 19, 12, Math.PI, 0); g.fill(); g.fillRect(60, 16, 28, 6); zug(18, [61, 52], [58, 72]); g.beginPath(); g.roundRect(28, 42, 20, 32, 7); g.fill();
+    if (s) { zug(9, [58, 78], [64, 92], [60, 108], [69, 108]); zug(9, [57, 78], [50, 92], [36, 96], [33, 89]); } else { zug(9, [59, 78], [76, 88], [84, 106], [92, 103]); zug(9, [57, 78], [48, 94], [32, 107], [38, 111]); }
+    zug(8, [66, 50], [80, 62], [94, 54]); zug(8, [94, 53], [94, 40]); kreis(95, 55, 7); g.restore(); }
+  const t = new THREE.CanvasTexture(l); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; return t;
+})();
+export const maennchenStoff = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: true, uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), zeit: ampelZeit, bild: { value: maennchen } },
+  vertexShader: `attribute vec3 art;varying vec2 vU;varying float vAn,vF,vG;uniform float zeit;
+#include <fog_pars_vertex>
+void main(){float p=mod(zeit+art.x,40.),a=art.y>.5?27.:19.,b=art.y>.5?36.:33.,gr=step(a,p)*step(p,b);vG=art.z;vAn=vG>.5?gr:1.-gr;vF=vG>.5?1.+floor(mod(zeit*2.6,2.)):0.;vU=uv;vec4 mvPosition=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mvPosition;
+#include <fog_vertex>
+}`,
+  fragmentShader: `varying vec2 vU;varying float vAn,vF,vG;uniform sampler2D bild;
+#include <fog_pars_fragment>
+void main(){float r=length(vU);if(r>1.)discard;vec2 q=vU/.78*.5+.5;float m=q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.?texture2D(bild,vec2((q.x+floor(vF+.5))/3.,q.y)).a:0.;vec3 f=vG>.5?vec3(.15,1.,.5):vec3(1.,.14,.08);float s=1.-smoothstep(.76,.8,r);
+gl_FragColor=vec4(mix(vec3(.02),f,m*(vAn*.93+.07)),s);gl_FragColor=mix(gl_FragColor,vec4(f,pow(1.-r,1.5)*.6),(1.-s)*vAn);
+#include <colorspace_fragment>
+#include <fog_fragment>
+}` }); maennchenStoff.uniforms.zeit = ampelZeit;
 export const wegStoff = mitKoernung(new THREE.MeshLambertMaterial({ vertexColors: true, depthWrite: false }), ASPHALT, 'gl_Position=projectionMatrix*vec4(mvPosition.xyz*.94,1.);');
 export const deckStoff = mitKoernung(new THREE.MeshLambertMaterial({ vertexColors: true }), ASPHALT);
 // Schalungsbeton: Bretterlagen, Fugen alle 6 m, Wasserläufe

@@ -104,6 +104,8 @@ export class Welt {
     }
     return h;
   }
+  /** Liegt hier eine Brückenplatte ungefähr auf Höhe y? */
+  aufPlatte(x, z, y) { return (this.zellen.get(this.schluessel(x, z)) ?? []).some((e) => { if (!e.deck) return false; const dx = e.bx - e.ax, dz = e.bz - e.az, t = ((x - e.ax) * dx + (z - e.az) * dz) / (dx * dx + dz * dz || 1); return t > -.02 && t < 1.02 && Math.hypot(e.ax + dx * t - x, e.az + dz * t - z) < e.w && Math.abs(e.ah + (e.bh - e.ah) * t - y) < .5; }); }
   schluessel(x, z) { return Math.floor(x / ZELLE) * 4096 + Math.floor(z / ZELLE); }
   eintragen(e, k, rand = 1) {
     for (let x = Math.floor((Math.min(e.ax, e.bx) - rand) / ZELLE); x <= Math.floor((Math.max(e.ax, e.bx) + rand) / ZELLE); x++) for (let z = Math.floor((Math.min(e.az, e.bz) - rand) / ZELLE); z <= Math.floor((Math.max(e.az, e.bz) + rand) / ZELLE); z++) {
@@ -132,6 +134,9 @@ export class Welt {
       if (e.deck || e.bahn || y > e.oben || y < e.unten) continue;
       const dx = e.bx - e.ax, dz = e.bz - e.az, t = Math.min(1, Math.max(0, ((o.x - e.ax) * dx + (o.z - e.az) * dz) / (dx * dx + dz * dz || 1)));
       const qx = o.x - e.ax - dx * t, qz = o.z - e.az - dz * t, q = Math.hypot(qx, qz), R = r + (e.r ?? 0);
+      if (e.innen && q < R) { // Brückengeländer halten nur von der Fahrbahn aus; von draußen darf man zurück und wird sanft hineingeschoben
+        const v = qx * e.innen[0] + qz * e.innen[1]; if (v < 0) continue; if (R - q > .42) { o.x += e.innen[0] * .12; o.z += e.innen[1] * .12; continue; }
+      }
       if (q < R && q > 1e-5) { o.x += qx / q * (R - q); o.z += qz / q * (R - q); n = { x: qx / q, z: qz / q }; }
     }
     return n;
@@ -189,7 +194,7 @@ export class Welt {
       const a = p[Math.max(i - 1, 0)], q = p[i], c = p[Math.min(i + 1, p.length - 1)]; let x1 = q[0] - a[0], z1 = q[1] - a[1], x2 = c[0] - q[0], z2 = c[1] - q[1]; const l1 = Math.hypot(x1, z1), l2 = Math.hypot(x2, z2);
       if (l1) { x1 /= l1; z1 /= l1; } if (l2) { x2 /= l2; z2 /= l2; } let x = x1 + x2, z = z1 + z2; const l = Math.hypot(x, z) || 1; x /= l; z /= l;
       const g = b / 2 / Math.max(.6, l1 && l2 ? x * x1 + z * z1 : 1), r = [];
-      for (let s = 0; s <= m; s++) { const o = (s / m * 2 - 1) * g, X = q[0] - z * o, Z = q[1] + x * o; r.push([X, decks ? Math.max(hn[i], this.hoehe(X, Z)) + .06 : this.hoehe(X, Z) + .03, Z]); }
+      for (let s = 0; s <= m; s++) { const o = (s / m * 2 - 1) * g, X = q[0] - z * o, Z = q[1] + x * o; r.push([X, decks ? Math.max(hn[i], this.hoehe(X, Z)) : this.hoehe(X, Z) + .03, Z]); }
       if (vor) for (let s = 0; s < m; s++) bau.viereck(r[s], vor[s], vor[s + 1], r[s + 1], f);
       vor = r; reihen.push(r);
     }
@@ -221,13 +226,17 @@ export class Welt {
       if (++takt % 3 === 0) yield; if (art === 'motorway' || art === 'motorway_link') this.bahnEin(e, art, b, k, decks);
       const f = art === 'construction' ? F.baustelle : [F.asphalt, F.pflaster, F.erde, F.schotter][belag];
       if (!decks) { this.band((RANG[art] ?? 1) < 3 ? unter : weg, k, b, f, art !== 'rail'); if (art === 'rail') this.gleis(hoch, k); continue; }
-      const r = this.band(deck, k, b + .6, f, false, decks), n = r[0].length - 1, spur = { motorway: [-1.875, 1.875], primary: [0], secondary: [0], tertiary: [0] }[art];
+      // Belag: 6 cm über der Platte, zu den Enden hin auslaufend. Gezeichnet und befahren wird dieselbe Höhe, sonst versinken die Räder
+      const lage = [0]; for (let i = 2; i < k.length; i += 2) lage.push(lage.at(-1) + Math.hypot(k[i] - k[i - 2], k[i + 1] - k[i - 1])); const belagh = decks.map((h, i) => h + .06 * Math.min(1, Math.min(lage[i], lage.at(-1) - lage[i]) / 4));
+      // Wo die Platte auf festem Boden aufliegt, kann eine Geländespitze durchragen: dort das Gelände mit Asphalt übermalen
+      if (art !== 'rail') for (let i = 0; i < k.length / 2 - 1; i++) { const L = lage[i + 1] - lage[i], t = Math.max(1, Math.ceil(L / 2)), p = (s) => [k[i * 2] + (k[i * 2 + 2] - k[i * 2]) * s / t, k[i * 2 + 1] + (k[i * 2 + 3] - k[i * 2 + 1]) * s / t]; for (let s = 0; s < t; s++) { const m = p(s + .5), h = decks[i] + (decks[i + 1] - decks[i]) * (s + .5) / t, w = Math.atan2(p(1)[0] - p(0)[0], p(1)[1] - p(0)[1]); if ([-1, 0, 1].some((q) => this.hoehe(m[0] + Math.cos(w) * q * b / 2, m[1] - Math.sin(w) * q * b / 2) > h - .3)) this.band(weg, [...p(s), ...p(s + 1)], b, f, false); } }
+      const r = this.band(deck, k, b + .6, f, false, belagh), n = r[0].length - 1, spur = { motorway: [-1.875, 1.875], primary: [0], secondary: [0], tertiary: [0] }[art];
       if (spur) for (const o of spur) for (let i = 1; i < r.length; i += 2) { const q = (z, v) => { const t = (o + v) / (b + .6) + .5, a = r[z][0], c = r[z][n]; return [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t + .025, a[2] + (c[2] - a[2]) * t]; }; deck.viereck(q(i, -.07), q(i - 1, -.07), q(i - 1, .07), q(i, .07), F.strich); }
       for (let i = 1; i < r.length; i++) for (const [s, v] of [[0, 1], [n, -1]]) {
         const p = r[i - 1][s], q = r[i][s], P = [p[0], p[1] - .7, p[2]], Q = [q[0], q[1] - .7, q[2]]; if (v > 0) hoch.viereck(P, Q, q, p, F.beton); else hoch.viereck(Q, P, p, q, F.beton);
         if (s === 0) for (let c = 0; c < n; c++) { const u = (w) => [w[0], w[1] - .7, w[2]]; hoch.viereck(u(r[i - 1][c]), u(r[i][c]), u(r[i][c + 1]), u(r[i - 1][c + 1]), F.beton); }
       }
-      for (let i = 0; i < k.length / 2 - 1; i++) this.eintragen({ deck: true, ax: k[i * 2], az: k[i * 2 + 1], bx: k[i * 2 + 2], bz: k[i * 2 + 3], ah: decks[i], bh: decks[i + 1], w: b / 2 + .3 }, e, b);
+      for (let i = 0; i < k.length / 2 - 1; i++) this.eintragen({ deck: true, ax: k[i * 2], az: k[i * 2 + 1], bx: k[i * 2 + 2], bz: k[i * 2 + 3], ah: belagh[i], bh: belagh[i + 1], w: b / 2 + .3 }, e, b);
       if (art === 'rail') this.gleis(hoch, k, decks);
     }
     for (const k of j.a ?? []) { // asphaltierte Zwickel und Ecken
@@ -237,7 +246,8 @@ export class Welt {
     yield; for (const [ax, az, bx, bz] of j.w) this.band(strich, [ax, az, bx, bz], .14, F.strich, false);
     yield; for (const [a, k] of j.l ?? []) this.planke(a === 2 ? beton : hoch, e, a, k);
     for (const [a, h, k] of j.z) if (a !== 'bach') this.zaun(glatt, a, h, k, e);
-    for (const n of j.n) this.ding(g, glatt, e, n);
+    e.ampel = { p: [], u: [], a: [], p2: [], u2: [], a2: [] }; for (const n of j.n) this.ding(g, glatt, e, n);
+    if (e.ampel.p.length) for (const [k, stoff] of [['', S.ampelStoff], ['2', S.maennchenStoff]]) { const q = new THREE.BufferGeometry(); for (const [n, l, m] of [['position', 'p' + k, 3], ['uv', 'u' + k, 2], ['art', 'a' + k, 3]]) q.setAttribute(n, new THREE.Float32BufferAttribute(e.ampel[l], m)); const m = new THREE.Mesh(q, stoff); m.matrixAutoUpdate = false; m.renderOrder = 1; g.add(m); } e.ampel = null;
     yield; dazu(wand, S.wandStoff, true); yield; dazu(dach, S.dachStoff, true); yield; dazu(glatt, S.glattStoff, true); dazu(nummer, NUMMER, false); yield; dazu(hoch, S.glattStoff, true); dazu(beton, S.betonStoff, true); dazu(deck, S.deckStoff, true); dazu(unter, S.wegStoff, false, -1.2); dazu(weg, S.wegStoff, false, -1); dazu(strich, S.wegStoff, false, -.8); // nach dem Gelände, vor allem anderen: so übermalt die Straße keine Reifen und Füße
     yield; yield* this.wald(e, g, j.b); yield;
     { const t = this.boden[kb * this.d.nx + ka], f = t.nah = this.gelaende(ka, kb, 1, true); t.m.geometry = f; this.bildFuer(ka, kb).then((s) => { if (t.nah === f) t.m.material = s; }); }
@@ -267,7 +277,8 @@ export class Welt {
       bau.kasten(p[0], p[1] - (art ? .3 : 0), p[2], .09, art ? 1 : 1.05, .09, 0, F.gelaender); if (!i) return; const q = P[i - 1];
       if (art) { const n = Math.hypot(p[0] - q[0], p[2] - q[2]) || 1, x = -(p[2] - q[2]) / n * .05, z = (p[0] - q[0]) / n * .05; for (const s of [1, -1]) { const a = [q[0] + x * s, q[1] + .42, q[2] + z * s], b = [p[0] + x * s, p[1] + .42, p[2] + z * s], o = (v) => [v[0], v[1] + .32, v[2]]; if (s > 0) bau.viereck(a, b, o(b), o(a), F.planke); else bau.viereck(b, a, o(a), o(b), F.planke); } }
       else for (const o of [.35, .68, 1.02]) bau.strecke([q[0], q[1] + o, q[2]], [p[0], p[1] + o, p[2]], .07, F.gelaender);
-      this.eintragen({ planke: true, ax: q[0], az: q[2], bx: p[0], bz: p[2], unten: Math.min(p[1], q[1]) - 1.2, oben: Math.max(p[1], q[1]) + 1 }, e, 2);
+      let innen; if (!art) { const l = Math.hypot(p[0] - q[0], p[2] - q[2]) || 1, nx = -(p[2] - q[2]) / l, nz = (p[0] - q[0]) / l, x = (p[0] + q[0]) / 2, y = (p[1] + q[1]) / 2, z = (p[2] + q[2]) / 2, da = (s) => Math.abs(this.grund(x + nx * s, z + nz * s, y) - y) < .4 && this.aufPlatte(x + nx * s, z + nz * s, y), a = da(.35), b = da(-.35); if (a !== b) innen = a ? [nx, nz] : [-nx, -nz]; }
+      this.eintragen({ planke: true, innen, ax: q[0], az: q[2], bx: p[0], bz: p[2], unten: Math.min(p[1], q[1]) - 1.2, oben: Math.max(p[1], q[1]) + 1 }, e, 2);
     });
   }
   zaun(bau, art, h, k, e) {
@@ -297,7 +308,20 @@ export class Welt {
       tafel(S.schild('maxh', [t[1]]), t[0], w, v + .1);
     }
     else if (art === 'street_lamp') { mast(5.2, .1); bau.kasten(x + Math.sin(w) * .5, h + 5.1, z + Math.cos(w) * .5, .2, .12, 1.1, w, F.mast); }
-    else if (art === 'traffic_signals') { mast(3.2, .1); bau.kasten(x, h + 2.3, z, .3, .9, .24, w, F.dunkel); [F.rot, F.gelb, F.gruen].forEach((f, i) => bau.kasten(x + Math.sin(w) * .13, h + 2.92 - i * .27, z + Math.cos(w) * .13, .18, .18, .04, w, f)); }
+    else if (art === 'ampel') { // t: Versatz in Sekunden, Fußgängerampel, Länge des Auslegers
+      const X0 = x, Z0 = z, H0 = h, S = Math.sin(w), C = Math.cos(w), kopf = (X, Y, Z) => { // Kontrastblende, Gehäuse, drei Schuten und Lampen; oben Rot
+        bau.kasten(X - S * .06, Y - .1, Z - C * .06, .56, 1.24, .03, w, F.strich); bau.kasten(X - S * .085, Y - .1, Z - C * .085, .56, 1.24, .02, w, F.dunkel); bau.kasten(X - S * .04, Y - .07, Z - C * .04, .5, 1.18, .03, w, F.dunkel); bau.kasten(X + S * .06, Y, Z + C * .06, .32, 1.02, .22, w, F.dunkel);
+        for (let i = 0; i < 3; i++) { const y = Y + .85 - i * .34, v = .19; bau.kasten(X + S * .25, y + .13, Z + C * .25, .28, .025, .2, w, F.dunkel); for (const q of [-1, 1]) bau.kasten(X + S * .23 + C * .13 * q, y - .02, Z + C * .23 - S * .13 * q, .025, .15, .16, w, F.dunkel);
+          for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { e.ampel.p.push(X + S * v + C * a * .3, y + b * .3, Z + C * v - S * a * .3); e.ampel.u.push(a, b); e.ampel.a.push(t[0], t[1], i); } }
+      };
+      for (const [f, x, z, h] of [[w - Math.PI / 2, ...[X0, Z0, H0]], ...(t[3] ? [[w + Math.PI / 2, ...t[3], this.hoehe(...t[3])]] : [])]) { // Fußgängerseite: zur anderen Straßenseite gewandt, gegenüber ein eigener Mast
+        if (f > w) { bau.kasten(x, h - .3, z, .1, 3.2, .1, 0, F.mast); this.eintragen({ ax: x, az: z, bx: x, bz: z, r: .06, oben: h + 2.9 }, e); }
+        const P = Math.sin(f), Q = Math.cos(f), X = x + P * .19, Z = z + Q * .19, Y = h + 2.05; bau.kasten(X, Y, Z, .38, .74, .2, f, F.dunkel);
+        for (let i = 0; i < 2; i++) { const y = Y + .55 - i * .36; bau.kasten(X + P * .17, y + .165, Z + Q * .17, .34, .025, .16, f, F.dunkel); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { e.ampel.p2.push(X + P * .112 + Q * a * .2, y + b * .2, Z + Q * .112 - P * a * .2); e.ampel.u2.push(a, b); e.ampel.a2.push(t[0], t[1], i); } }
+      }
+      mast(t[2] ? 5.9 : 3.5, .12); kopf(x + S * .1, h + 2.35, z + C * .1);
+      if (t[2]) { bau.kasten(x - C * t[2] / 2, h + 5.75, z + S * t[2] / 2, t[2], .1, .1, w, F.mast); kopf(x - C * t[2] + S * .1, h + 4.75, z + S * t[2] + C * .1); }
+    }
     else if (art === 'bench') { const s = Math.sin(w), c = Math.cos(w); bau.kasten(x, h + .4, z, 1.7, .07, .45, w, F.holz); bau.kasten(x - s * .24, h + .5, z - c * .24, 1.7, .4, .06, w, F.holz); for (const v of [-.6, .6]) bau.kasten(x + c * v, h - .1, z - s * v, .08, .52, .4, w, F.mast); }
     else if (art === 'post_box') { mast(.6, .1); bau.kasten(x, h + .6, z, .5, .8, .4, w, F.gelb); }
   }

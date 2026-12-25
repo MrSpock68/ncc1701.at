@@ -26,7 +26,7 @@ addEventListener('spielstart', () => { (function melde(n) { if (window.goatcount
   <div id="arten"><button data-art="fuss"><kbd class="t">1</kbd>Zu Fuß</button><button data-art="rad"><kbd class="t">2</kbd>Fahrrad</button><button data-art="auto"><kbd class="t">3</kbd>Auto</button></div>
   <div id="stick"><i></i></div>
   <div id="oben"><button data-tipp="pause">Pause</button><button data-tipp="karte">Karte</button><button data-tipp="strasse">Zur Straße</button><button data-tipp="kamera">Kamera</button></div>
-  <div id="pedale"><button data-tipp="hupe" class="fahrt">Hupe</button><button data-halt="bremse" class="fahrt">Bremse</button><button data-halt="gas" class="fahrt">Gas</button><button data-tipp="sprung" class="lauf">Springen</button></div>
+  <div id="pedale"><span><button data-tipp="wenden" class="fahrt">Wenden</button><button data-tipp="hupe" class="fahrt">Hupe</button></span><button data-halt="bremse" class="fahrt">Bremse</button><button data-halt="gas" class="fahrt">Gas</button><button data-tipp="sprung" class="lauf">Springen</button></div>
   <div id="meldung" role="status"></div>
 </div>
 <div id="kartenblatt"><canvas id="karte"></canvas><div id="orte"></div><button id="zuknopf">Karte schließen</button><p><span class="mitmaus">Klick auf die Karte springt zur nächsten Straße. Mausrad zoomt, Ziehen verschiebt.</span><span class="mitfinger">Tippen springt zur nächsten Straße. Zwei Finger zoomen, Ziehen verschiebt.</span></p></div>

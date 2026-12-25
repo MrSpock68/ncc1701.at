@@ -1,6 +1,6 @@
 // Tastatur, Maus und Xbox-Controller zu einem gemeinsamen Zustand.
-const TASTEN = { KeyF: 'ein', Tab: 'wechsel', Digit1: 'fuss', Digit2: 'rad', Digit3: 'auto', KeyM: 'karte', KeyR: 'strasse', KeyH: 'steuerung', KeyP: 'pause', Escape: 'zurueck', Enter: 'ok', KeyC: 'kamera', KeyN: 'ton', KeyE: 'hupe', Space: 'sprung' };
-const PAD = { 0: 'sprung', 1: 'zurueck', 2: 'hupe', 3: 'ein', 4: 'davor', 5: 'wechsel', 8: 'karte', 9: 'pause', 10: 'laufen', 11: 'kamera', 12: 'strasse', 14: 'links', 15: 'rechts' };
+const TASTEN = { KeyF: 'ein', Tab: 'wechsel', Digit1: 'fuss', Digit2: 'rad', Digit3: 'auto', KeyM: 'karte', KeyR: 'strasse', KeyQ: 'wenden', KeyH: 'steuerung', KeyP: 'pause', Escape: 'zurueck', Enter: 'ok', KeyC: 'kamera', KeyN: 'ton', KeyE: 'hupe', Space: 'sprung' };
+const PAD = { 0: 'sprung', 1: 'zurueck', 2: 'hupe', 3: 'ein', 4: 'davor', 5: 'wechsel', 8: 'karte', 9: 'pause', 10: 'laufen', 11: 'kamera', 12: 'strasse', 13: 'wenden', 14: 'links', 15: 'rechts' };
 const MENUE = { 0: 'pad-ok', 9: 'pad-pause', 12: 'pad-hoch', 13: 'pad-runter', 14: 'pad-links', 15: 'pad-rechts' };
 const tot = (v) => (Math.abs(v) < .14 ? 0 : (v - Math.sign(v) * .14) / .86);
 

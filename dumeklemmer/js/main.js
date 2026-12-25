@@ -7,6 +7,7 @@ import { Ton } from './ton.js';
 import { Menue } from './menue.js';
 import { Startwahl } from './start.js';
 import { Finger } from './finger.js';
+import { ampelZeit } from './stoffe.js';
 
 const $ = (i) => document.getElementById(i), balken = (v) => { $('balken').style.width = v * 100 + '%'; };
 async function los() {
@@ -23,7 +24,7 @@ async function los() {
 
   const welt = new Welt(szene); await welt.laden(balken); const karte = new Karte(welt, $('karte'), $('mini')), sp = new Spieler(szene, welt, kamera), ein = new Eingabe(flaeche), ton = new Ton(); let S = 85; const Q = { sparsam: [1, 0, 60, 90, 260], niedrig: [.8, 1024, 60, 120, 350], mittel: [1.25, 2048, 85, 190, 520], hoch: [2, 4096, 120, 320, 900], ultra: [2, 4096, 150, 600, 1500] };
   const hin = (x, z, w, name, bahn) => { sp.setze(x, z, w, bahn); if (name) melde(name); }; let mt; function melde(t) { $('meldung').textContent = t; $('meldung').classList.add('an'); clearTimeout(mt); mt = setTimeout(() => $('meldung').classList.remove('an'), 2600); }
-  const strasse = (x, z) => { const n = karte.naechster(x, z, 3); reise(n.x, n.z, n.r, n.name); }, zurueck = () => { const n = karte.naechster(sp.p.x, sp.p.z, 3, false, sp.art === 'auto' ? 9 : 7); reise(n.x, n.z, n.r, n.name); }; // zu Fuß und mit dem Rad nie auf die Autobahn
+  const strasse = (x, z) => { const n = karte.naechster(x, z, 3); reise(n.x, n.z, n.r, n.name); }, zurueck = () => { const n = karte.naechster(sp.p.x, sp.p.z, 3, false, sp.art === 'auto' ? 9 : 7); reise(n.x, n.z, Math.cos(n.r - sp.richtung) < 0 ? n.r + Math.PI : n.r, n.name); }; // zu Fuß und mit dem Rad nie auf die Autobahn
   // Weiter Sprung: erst die Umgebung laden, dann loslassen
   const NUR_AUTO = 'Auf die Autobahn geht es nur mit dem Auto'; let bahnMeldung = -1e9;
   let unterwegs = null; const reise = (x, z, w, name) => { if (!welt.inStadt(x, z)) return melde('Da endet die Karte'); const n = karte.naechster(x, z, 3), bahn = n.rang >= 8 && n.q < 3; if (bahn && sp.art !== 'auto') { sp.wechsel('auto', true); hinweis(); } if (welt.bereit(x, z, 620) === 1) return hin(x, z, w, name, bahn); unterwegs = { x, z, w, name, bahn }; $('reiseziel').textContent = name || 'Ratingen'; document.body.classList.add('reist'); };
@@ -62,7 +63,7 @@ async function los() {
     const n = sp.nah(), t = sp.art === 'fuss' ? { rad: 'Aufsteigen', auto: 'Einsteigen' }[n] ?? '' : Math.abs(sp.tempo) < 4 ? (sp.art === 'auto' ? 'Aussteigen' : 'Absteigen') : ''; if (t !== hinAlt) { hinAlt = t; $('hinweis').hidden = !t; if (t) $('hinweistext').textContent = t; }
   }
 
-  let wo = 0, planTakt = false, bilder = 0, zeit = 0; function woBinIch() {
+  let fest = 0, festOrt = [0, 0], wo = 0, planTakt = false, bilder = 0, zeit = 0; function woBinIch() {
     const { x, z } = sp.p, n = karte.naechster(x, z, 0), s = karte.naechster(x, z, 0, true); sp.wegR = n.rang >= 3 ? n.r : undefined; sp.aufWeg = n.q < (n.rang >= 8 ? 8 : n.rang >= 5 ? 5.5 : 4.2); const nah = s.q < 22 ? s.name : ''; if ($('strasse').textContent !== (nah || 'Ratingen')) $('strasse').textContent = nah || 'Ratingen'; hinweis(); 
     let a = null, q = 26; for (const e of welt.offen.values()) for (const h of e.adr) { const l = Math.hypot(h[0] - x, h[1] - z); if (l < q) { q = l; a = h; } } $('haus').textContent = a ? (a[2] && a[2] !== nah ? a[2] + ' ' : 'Hausnummer ') + a[3] : '';
   }
@@ -75,11 +76,15 @@ async function los() {
     else {
       if (neu.has('karte')) karteAuf(); if (neu.has('pause') || (neu.has('zurueck') && !ein.pad)) pause(); if (neu.has('steuerung')) { pause(); menue.zeige('steuerung'); }
       const A = Object.keys(ART), i = A.indexOf(sp.art); if (neu.has('ein')) { const g = sp.ein(); if (g === 'bahn') melde('Hier bleibst du besser im Auto'); else if (!g && sp.art !== 'fuss') melde(Math.abs(sp.tempo) > 4 ? 'Erst langsamer werden' : 'Hier ist kein Platz zum Aussteigen'); hinweis(); } if (neu.has('wechsel')) art(A[(i + 1) % 3]); if (neu.has('davor')) art(A[(i + 2) % 3]); for (const a of A) if (neu.has(a)) art(a);
+      { // Gas, aber nichts bewegt sich: sagen, wie man herauskommt
+        const will = Math.max(e.gas, e.bremse, Math.hypot(e.x, e.y)) > .4 && !e.hand; fest = will && Math.hypot(sp.p.x - festOrt[0], sp.p.z - festOrt[1]) < .6 ? fest + dt : 0; if (!fest) festOrt = [sp.p.x, sp.p.z];
+        if (fest > 1.8) { fest = -6; melde('Festgefahren? ' + (ein.modus === 'finger' ? '„Zur Straße“' : ein.pad ? 'Steuerkreuz hoch' : 'Taste R') + ' hilft'); }
+      }
       if (sp.grenze) { sp.grenze = false; melde('Hier endet Ratingen'); } if (neu.has('strasse')) zurueck();
       if (sp.amRand) { if (sp.amRand === 'tief') zurueck(); if (performance.now() - bahnMeldung > 4000) { bahnMeldung = performance.now(); melde(NUR_AUTO); } sp.amRand = null; } if (neu.has('hupe')) ton.signal(sp.art); if (neu.has('ton')) melde(ton.schalter() ? 'Ton an' : 'Ton aus');
     }
     welt.schritt(sp.p.x, sp.p.z, menue.offen || karte.offen ? 12 : 4); if (!karte.offen && !(menue.offen && menue.lief)) sp.schritt(dt, e); ton.schritt(menue.offen ? 0 : dt, menue.offen ? { tempo: 0, art: 'fuss' } : sp, e); if ((wo -= dt) < 0) { wo = Math.abs(sp.tempo) > 12 ? .1 : .2; woBinIch(); }
-    const t = 2 * S / sonne.shadow.mapSize.x, m = (v) => Math.round(v / t / 8) * t * 8; sonne.target.position.set(m(sp.p.x), sp.p.y, m(sp.p.z)); sonne.position.copy(sonne.target.position).addScaledVector(SONNE, 200); himmel.position.copy(kamera.position); himmel.material.uniforms.t.value += dt;
+    const t = 2 * S / sonne.shadow.mapSize.x, m = (v) => Math.round(v / t / 8) * t * 8; sonne.target.position.set(m(sp.p.x), sp.p.y, m(sp.p.z)); sonne.position.copy(sonne.target.position).addScaledVector(SONNE, 200); himmel.position.copy(kamera.position); himmel.material.uniforms.t.value += dt; ampelZeit.value += dt;
     $('tempo').textContent = Math.round(Math.abs(sp.tempo) * 3.6); if (karte.offen) karte.zeichne(sp); else { r.render(szene, kamera); if (menue.o.plan !== 'aus' && (planTakt = !planTakt)) karte.mini(sp, menue.o.drehen); }
     if (!$('bps').hidden && (bilder++, zeit += dt) > .5) { $('bps').textContent = Math.round(bilder / zeit) + ' Bilder/s'; bilder = zeit = 0; }
   };
