@@ -32,7 +32,7 @@ export class Spieler {
   }
   /** sofort wechseln; genau = das alte Fahrzeug wird woanders abgestellt */
   wechsel(a, genau) {
-    const alt = this.art; if (a === alt) return; this.art = a; this.steht[a] = null; this.mensch.o.visible = a !== 'auto'; (a === 'rad' ? this.fahrrad.o : this.szene).add(this.mensch.o); this.mensch.o.rotation.set(0, 0, 0);
+    const alt = this.art; if (a === alt) return; this.art = a; this.steht[a] = null; (a === 'rad' ? this.fahrrad.o : a === 'auto' ? this.auto.karosse : this.szene).add(this.mensch.o); this.mensch.o.rotation.set(0, 0, 0);
     this.tempo = begr(this.tempo, -3, this.art === 'fuss' ? 5 : this.art === 'rad' ? 11 : 60); this.lenk = 0; if (!genau && alt !== 'fuss') this.herholen();
   }
   schritt(dt, e) {
@@ -51,7 +51,7 @@ export class Spieler {
     const R = this.w.d, g = 40; this.p.x = begr(this.p.x, g - R.hx, R.hx - g); this.p.z = begr(this.p.z, g - R.hz, R.hz - g);
     if (this.art === 'fuss') this.mensch.gehen(dt, this.tempo, this.luft);
     else if (this.art === 'rad') { this.fahrrad.rollen(dt, this.tempo, e.gas > .1 || e.y > .1); this.fahrrad.lenker.rotation.y = this.lenk; this.mensch.o.position.set(0, 0, -.24); this.mensch.radeln(this.fahrrad); }
-    else this.auto.rollen(dt, this.tempo, this.lenk);
+    else { this.auto.rollen(dt, this.tempo, this.lenk); this.mensch.sitzen(this.auto); }
     const o = this.modell[this.art].o; o.position.copy(this.p); o.rotation.set(this.neig[0], this.richtung, this.neig[1]); this.kamera(dt);
   }
   /** Auf der Stelle umdrehen: erst bremsen, dann schwenkt die Kamera mit */
@@ -74,7 +74,7 @@ export class Spieler {
   umgehen() { this.anstoss(this.p, .32); }
   /** Kreis (Radius r) aus dem abgestellten Auto und Rad herausschieben; liefert die Stoßrichtung oder null */
   anstoss(o, r) {
-    let n = null; for (const [a, L0, B0] of [['auto', 2.05, .88], ['rad', .85, .12]]) {
+    let n = null; for (const [a, L0, B0] of [['auto', 1.92, .87], ['rad', .85, .12]]) {
       const s = this.steht[a]; if (!s || abs(s.y - this.p.y) > 1.5) continue; const S = sin(s.r), C = cos(s.r), dx = o.x - s.x, dz = o.z - s.z, l = dx * S + dz * C, q = dx * C - dz * S, L = L0 + r, B = B0 + r; if (abs(l) >= L || abs(q) >= B) continue;
       let nl = 0, nq = 0; if (L - abs(l) < B - abs(q)) nl = sign(l) || 1; else nq = sign(q) || 1; const wl = nl ? nl * L : l, wq = nq ? nq * B : q; o.x = s.x + S * wl + C * wq; o.z = s.z + C * wl - S * wq; n = { x: S * nl + C * nq, z: C * nl - S * nq };
     } return n;
@@ -88,7 +88,8 @@ export class Spieler {
   radfahren(dt, e) {
     const gas = max(e.gas, max(0, e.y)), br = max(e.bremse, max(0, -e.y)), st = this.steigung(.6);
     if (!this.luft) {
-      const top = e.schnell ? 12.5 : 8; if (gas > .05 && this.tempo < top * gas) this.tempo += (e.schnell ? 4 : 2.8) * gas * dt * (1 - max(0, this.tempo) / (top * 1.4));
+      const top = e.schnell ? 12 : 7; if (gas > .05 && this.tempo < top * gas) this.tempo += (e.schnell ? 4.4 : 3.9) // der Motor hilft bis 25 km/h, darüber wird gestrampelt
+        * gas * dt * (1 - max(0, this.tempo) / (top * 1.4));
       if (br > .05) this.tempo = this.tempo > .3 ? max(0, this.tempo - 8 * br * dt) : max(-2.4, this.tempo - 3 * dt); if (e.hand) this.tempo -= sign(this.tempo) * min(abs(this.tempo), 9 * dt);
       this.tempo -= sin(st) * 5 * dt; this.tempo -= this.tempo * abs(this.tempo) * .006 * dt + sign(this.tempo) * min(abs(this.tempo), .22 * dt);
     }
@@ -101,7 +102,7 @@ export class Spieler {
     const st = this.steigung(1.25), s = sin(this.richtung), c = cos(this.richtung); let vor = this.v.x * s + this.v.z * c, seit = this.v.x * c - this.v.z * s;
     if (!this.luft) {
       if (this.schritttempo && vor > this.schritttempo) { vor -= (vor - this.schritttempo) * min(1, dt * 2.5); e = { ...e, gas: 0 }; } // Wirtschaftsweg
-      const f = this.aufWeg ? 1 : .55; if (e.gas > .03) vor += (vor < -.5 ? 11 : 7.2 * f * (1 - max(0, vor) / (this.aufWeg ? 58 : 24))) * e.gas * dt;
+      const f = this.aufWeg ? 1 : .55; if (e.gas > .03) vor += (vor < -.5 ? 11 : 8.3 * f * (1 - max(0, vor) / (this.aufWeg ? 58 : 24))) * e.gas * dt;
       if (e.bremse > .03) vor = vor > .5 ? max(0, vor - 13 * e.bremse * dt) : vor > -8 ? vor - 4.5 * e.bremse * dt : vor; if (e.hand) vor -= sign(vor) * min(abs(vor), 6 * dt);
       vor -= sin(st) * 6 * dt; vor -= vor * abs(vor) * .0011 * dt + sign(vor) * min(abs(vor), (this.aufWeg ? .35 : 1.4) * dt); seit *= exp(-dt * (e.hand ? 1.3 : this.aufWeg ? 8 : 4.5));
     }

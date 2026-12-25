@@ -5,6 +5,7 @@ export class Ton {
     if (this.c) return void this.c.resume?.(); try { this.c = new AudioContext(); } catch { return; } const c = this.c, g = (v, z) => { const q = c.createGain(); q.gain.value = v; q.connect(z); return q; };
     this.aus = g(this.an ? this.laut : 0, c.destination); const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.r = b;
     this.mg = g(0, this.aus); const f = this.mf = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 400; f.connect(this.mg); this.mo = ['sawtooth', 'square'].map((t, i) => { const o = c.createOscillator(); o.type = t; o.detune.value = i * 9; o.connect(f); o.start(); return o; });
+    this.ef = c.createOscillator(); this.ef.type = 'triangle'; this.eg = g(0, this.aus); this.ef.connect(this.eg); this.ef.start();
     const s = c.createBufferSource(); s.buffer = b; s.loop = true; this.wf = c.createBiquadFilter(); this.wf.type = 'bandpass'; this.wf.Q.value = .6; this.wg = g(0, this.aus); s.connect(this.wf).connect(this.wg); s.start();
   }
   ruhe(ja) { if (ja) this.c?.suspend?.(); else this.c?.resume?.(); } // Seite im Hintergrund
@@ -15,7 +16,7 @@ export class Ton {
   signal(art) { if (art === 'auto') for (const f of [415, 523]) this.piep(f, .5, .16, 'square'); else if (art === 'rad') for (const w of [0, .16]) { this.piep(2350, .5, .2, 'sine', w); this.piep(3520, .35, .1, 'sine', w); } else [0, .13].forEach((w, i) => this.piep(1500 + i * 500, .2, .1, 'sine', w)); }
   schritt(dt, s, e) {
     if (!this.c) return; const n = this.c.currentTime, v = Math.abs(s.tempo), a = s.art === 'auto', gang = v < 9 ? v / 9 : v < 17 ? .35 + (v - 9) / 12 : v < 28 ? .4 + (v - 17) / 18 : .5 + (v - 28) / 50;
-    this.mo.forEach((o, i) => o.frequency.setTargetAtTime((i ? .5 : 1) * (42 + gang * 95 + (e.gas ?? 0) * 8), n, .06)); this.mf.frequency.setTargetAtTime(260 + gang * 500 + (e.gas ?? 0) * 500, n, .08); this.mg.gain.setTargetAtTime(a ? .1 + (e.gas ?? 0) * .07 : 0, n, .1);
+    this.mo.forEach((o, i) => o.frequency.setTargetAtTime((i ? .5 : 1) * (48 + gang * 150 + (e.gas ?? 0) * 12), n, .06)); this.mf.frequency.setTargetAtTime(300 + gang * 800 + (e.gas ?? 0) * 700, n, .08); this.ef.frequency.setTargetAtTime(210 + v * 62, n, .08); this.eg.gain.setTargetAtTime(s.art === 'rad' && v > .3 && v < 7.3 && Math.max(e.gas ?? 0, e.y ?? 0) > .1 ? .014 : 0, n, .12); // Elektromotor surrt this.mg.gain.setTargetAtTime(a ? .1 + (e.gas ?? 0) * .07 : 0, n, .1);
     this.wf.frequency.setTargetAtTime(350 + v * 28, n, .2); this.wg.gain.setTargetAtTime(.012 + Math.min(.2, v * v * (a ? .00025 : .0012)), n, .2);
     if (s.krach > 1.5) this.puff(500, .35, Math.min(.8, s.krach * .06)); s.krach = 0;
     if (s.art === 'fuss' && v > .5 && !s.luft) { this.sch += dt * (3 + v * 1.35) / Math.PI; if (this.sch > 1) { this.sch = 0; this.puff(900, .09, .12); } }

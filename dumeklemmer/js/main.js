@@ -81,7 +81,7 @@ async function los() {
   // Tageszeit, Laternen und Scheinwerfer
   const licht = (dt, e) => {
     uhr.schritt(dt); lichtkarte.schritt(welt, sp.p); const n = LICHT.nacht.value, a = sp.art === 'auto', S = Math.sin(sp.richtung), C = Math.cos(sp.richtung); lampenStoff.uniforms.hoehe.value = r.domElement.height;
-    LICHT.scheinAn.value = n < .02 ? 0 : a ? 1.5 : sp.art === 'rad' ? .7 : 0; LICHT.scheinOrt.value.set(sp.p.x + S * (a ? 1.6 : .5), sp.p.y + (a ? .75 : .95), sp.p.z + C * (a ? 1.6 : .5)); const kipp = a ? -.075 : -.13; LICHT.scheinDir.value.set(S, kipp + Math.sin(-(sp.neig?.[0] ?? 0)), C).normalize();
+    LICHT.scheinAn.value = n < .02 ? 0 : a ? 1.5 : sp.art === 'rad' ? .7 : 0; LICHT.scheinOrt.value.set(sp.p.x + S * (a ? 1.6 : .5), sp.p.y + (a ? .62 : .85), sp.p.z + C * (a ? 1.6 : .5)); const kipp = a ? -.075 : -.13; LICHT.scheinDir.value.set(S, kipp + Math.sin(-(sp.neig?.[0] ?? 0)), C).normalize();
     SCHEINWERFER.emissiveIntensity = 1 + n * 2.2; RUECKLICHT.emissiveIntensity = 1 + n * 1.6 + ((e?.bremse ?? 0) > .1 && a ? 3 : 0);
   };
   const STUNDEN = ['tag', 'abend', 'nacht'], naechsteZeit = () => { const o = menue.o.tageszeit, t = STUNDEN[(STUNDEN.indexOf(o === 'uhr' ? 'nacht' : o) + 1) % 3]; menue.o.tageszeit = t; menue.baue(); menue.merke('tageszeit'); melde({ tag: 'Tag ☀️', abend: 'Abend 🌇', nacht: 'Nacht 🌙' }[t]); };
