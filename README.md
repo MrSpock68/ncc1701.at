@@ -14,6 +14,7 @@ Startseite der Domain ncc1701.at – „Unbekannte Welten“. Gehostet über Git
 - Heimweh-Knopf -> `/saturn/?start=zuhause` (direkt ins Katzenlevel)
 - Dumeklemmer-Knopf -> `/dumeklemmer/` (Ratingen in 3D, Three.js; Quellcode in einem eigenen Repo, der Ordner wird von dort erzeugt)
 - Zähler über GoatCounter (Konto `ncc1701at`, ohne Cookies): Seitenaufrufe `/`, Ereignisse `saturn-start` und `dumeklemmer-start`
+- `neuigkeiten.html`: Neuigkeiten zu Dumeklemmer und Saturn, für Besucher geschrieben. Bei jeder größeren Veröffentlichung oben ergänzen
 - `datenschutz.html`: Datenschutzhinweise
 - `CNAME`: eigene Domain für GitHub Pages (von GitHub angelegt, nicht löschen)
 - `_config.yml`: hält `docs/` und diese README von der Website fern
