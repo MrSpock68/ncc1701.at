@@ -11,7 +11,9 @@ export class Spieler {
   }
   setze(x, z, r, bahn) { this.p.set(x, this.w.grund(x, z), z); this.v.set(0, 0, 0); this.tempo = 0; this.richtung = this.kw = r ?? this.richtung; this.ruhe = 9; this.sprung = true; if (!bahn) this.herholen(); }
   /** Rad und Auto neben die Straße stellen, da wo man gerade ist */
-  herholen() { for (const [a, vor, seite] of [['rad', 2.6, -1.9], ['auto', 8, -2.6]]) if (a !== this.art) for (const [v, s] of [[vor, seite], [vor, -seite], [-vor - 3, seite], [-vor - 3, -seite], [vor + 5, 0]]) {
+  herholen() {
+    const n = this.art !== 'auto' && this.strasse?.(this.p.x, this.p.z), fern = n && n.q > 60; if (fern) this.stelle('auto', n.x, n.z, n.r); // mitten im Wald wartet das Auto an der nächsten Straße
+    for (const [a, vor, seite] of [['rad', 2.6, -1.9], ['auto', 8, -2.6]]) if (a !== this.art && !(fern && a === 'auto')) for (const [v, s] of [[vor, seite], [vor, -seite], [-vor - 3, seite], [-vor - 3, -seite], [vor + 5, 0]]) {
     const p = this.neben(v, s), q = { ...p }; if ((!this.w.stoss(q, a === 'auto' ? 2 : .6, p.y) && this.w.sicht({ ...this.p, y: p.y + .5 }, { ...p, y: p.y + .5 }) === 1) || v > 12) { this.stelle(a, p.x, p.z, this.richtung, p.y); break; } } }
   neben(v, s) { const S = sin(this.richtung), C = cos(this.richtung), x = this.p.x + S * v + C * s, z = this.p.z + C * v - S * s; return { x, z, y: this.w.grund(x, z, this.p.y + 2) }; }
   stelle(a, x, z, r, von) { // von: Höhe, auf der es stehen soll, sonst landet es unter einer Brücke auf der Platte

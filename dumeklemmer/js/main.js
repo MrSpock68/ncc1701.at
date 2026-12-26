@@ -9,7 +9,7 @@ import { Startwahl } from './start.js';
 import { Finger } from './finger.js';
 import { ampelZeit } from './stoffe.js';
 import { Navi } from './autobahn.js';
-import { LICHT, Lichtkarte, Tageszeit, lampenStoff, sonnenzeiten } from './licht.js';
+import { LICHT, Lichtkarte, Tageszeit, lampenStoff, sonnenzeiten, mondstand, mondname } from './licht.js';
 import { LAGEN, Niederschlag, ausDaten, holen } from './wetter.js';
 import { RUECKLICHT, SCHEINWERFER } from './figuren.js';
 import { Flieger, lage, ort } from './flieger.js';
@@ -40,7 +40,7 @@ async function los() {
   // Wetter: auf Wunsch wie draußen, alle 20 Minuten neu gefragt
   let messung = null, frage = 0; const wetterStellen = (sofort) => { const w = menue.o.wetter; if (w !== 'draussen') return uhr.wetterwechsel(LAGEN[w] ?? LAGEN.klar, sofort); if (messung) uhr.wetterwechsel(messung.lage, sofort); else if (sofort) uhr.wetterwechsel(LAGEN.klar, true); if (menue?.lief) nachfragen(); }; // erst wenn gespielt wird, geht eine Anfrage hinaus
   const nachfragen = async () => { frage = performance.now(); const m = await holen(), erst = !messung; if (!m) return; messung = m; if (menue.o.wetter === 'draussen') uhr.wetterwechsel(m.lage, erst && !!unterwegs); wetterZeile(); };
-  const wetterZeile = () => { const z = sonnenzeiten().map((t) => t.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })), t = []; if (menue.o.wetter === 'draussen' && messung) t.push(`${messung.ort}: ${messung.grad === null || messung.grad === undefined ? '' : Math.round(messung.grad) + ' °C, '}${messung.lage.text}`); if (z.length === 2) t.push(`Sonne ${z[0]} bis ${z[1]} Uhr`); $('wetter').textContent = t.join(' · '); };
+  const wetterZeile = () => { const z = sonnenzeiten().map((t) => t.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })), t = []; if (menue.o.wetter === 'draussen' && messung) t.push(`${messung.ort}: ${messung.grad === null || messung.grad === undefined ? '' : Math.round(messung.grad) + ' °C, '}${messung.lage.text}`); if (z.length === 2) t.push(`Sonne ${z[0]} bis ${z[1]} Uhr`); t.push(mondname(mondstand())); $('wetter').textContent = t.join(' · '); };
   const anwenden = (o, k) => {
     if (!k || k === 'qualitaet') { const [px, sch, um, nah, mit] = Q[o.qualitaet] ?? Q.hoch; S = um; basis = px < 1 ? px : Math.min(devicePixelRatio, px); teil = 1; r.setPixelRatio(basis); groesse(); sonne.castShadow = sch > 0; sonne.shadow.mapSize.set(sch || 1024, sch || 1024); sonne.shadow.map?.dispose(); sonne.shadow.map = null; Object.assign(sonne.shadow.camera, { left: -S, right: S, top: S, bottom: -S }); sonne.shadow.camera.updateProjectionMatrix(); welt.stufen = [nah, mit]; }
     if (!k || k === 'tageszeit') uhr.waehle(o.tageszeit, !k); if (!k || k === 'wetter') wetterStellen(!k); welt.weite = uhr.weite = o.weite * 1000; uhr.setze(); sp.feld = o.feld; sp.hilfe = o.lenkhilfe; ton.stelle(o.laut / 100); ein.empf = [o.maus / 100, o.stick / 100, o.umkehr ? -1 : 1]; $('plan').className = o.plan; $('bps').hidden = !o.bps; if (flieger.an && !o.flieger) { flieger.leeren(); ton.flugzeug(0); } flieger.an = o.flieger;
@@ -51,8 +51,9 @@ async function los() {
   const vorgabe = mobil ? { qualitaet: 'sparsam', weite: .8, plan: 'klein' } : /Intel|Radeon\(TM\) Graphics|Vega/i.test(chip) ? { qualitaet: 'mittel', weite: 1 } : {};
   const menue = new Menue({ vorgabe, startwahl: () => wahl.zeichne(), weiter: () => (menue.lief ? anfangen() : menue.zeige('start')), karte: () => (menue.lief ? (anfangen(false), karteAuf()) : menue.zeige('start')), geaendert: anwenden }); menue.karte = chip; menue.baue(); anwenden(menue.o);
   { const t = welt.d.teile[Math.floor(Math.random() * welt.d.teile.length)]; hin(t[1], t[2], t[3]); } // Hintergrund fürs Menü: jedes Mal ein anderer Stadtteil
+  sp.strasse = (x, z) => karte.naechster(x, z, 3, false, 7);
   karte.ziel = (x, z) => { karteZu(); strasse(x, z); };
-  const karteZu = () => { karte.offen = false; document.body.classList.remove('kartenmodus'); }, art = (a) => { if (a !== 'auto' && welt.bahn(sp.p.x, sp.p.z, sp.p.y)) return melde('Hier bleibst du besser im Auto'); sp.wechsel(a); hinweis(); };
+  const karteZu = () => { karte.offen = false; document.body.classList.remove('kartenmodus'); }, strasseFern = () => { const q = karte.naechster(sp.p.x, sp.p.z, 3).q; return q > 60 ? q : 0; }, art = (a) => { const fern = a === 'auto' && sp.art !== 'auto' && strasseFern(); if (fern) return melde(`Hier kommt kein Auto hin 🌲 Die nächste Straße ist ${Math.round(fern / 10) * 10} m entfernt`); if (a !== 'auto' && welt.bahn(sp.p.x, sp.p.z, sp.p.y)) return melde('Hier bleibst du besser im Auto'); sp.wechsel(a); hinweis(); };
   const navi = new Navi(welt.d); let gezaehlt = false; const vollbild = () => { if (document.fullscreenEnabled && !document.fullscreenElement) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); };
   document.addEventListener('visibilitychange', () => { if (document.hidden && !menue.offen && !unterwegs) { if (karte.offen) karteZu(); pause(); } ton.ruhe(document.hidden); });
   flaeche.addEventListener('webglcontextlost', () => { pause(); $('fehler').textContent = 'Das Gerät hat die Grafik beendet. Bitte die Seite neu laden.'; });
@@ -102,7 +103,7 @@ async function los() {
     else if (karte.offen) { karte.steuern(dt, e); if (neu.has('karte') || neu.has('zurueck')) karteZu(); still(); }
     else {
       if (neu.has('karte')) karteAuf(); if (neu.has('pause') || (neu.has('zurueck') && !ein.pad)) pause(); if (neu.has('steuerung')) { pause(); menue.zeige('steuerung'); }
-      const A = Object.keys(ART), i = A.indexOf(sp.art); if (neu.has('ein')) { const g = sp.ein(); if (g === 'bahn') melde('Hier bleibst du besser im Auto'); else if (!g && sp.art !== 'fuss') melde(Math.abs(sp.tempo) > 4 ? 'Erst langsamer werden' : 'Hier ist kein Platz zum Aussteigen'); hinweis(); } if (neu.has('wechsel')) art(A[(i + 1) % 3]); if (neu.has('davor')) art(A[(i + 2) % 3]); for (const a of A) if (neu.has(a)) art(a);
+      const A = Object.keys(ART), i = A.indexOf(sp.art); if (neu.has('ein')) { const g = sp.ein(); if (g === 'bahn') melde('Hier bleibst du besser im Auto'); else if (!g && sp.art !== 'fuss') melde(Math.abs(sp.tempo) > 4 ? 'Erst langsamer werden' : 'Hier ist kein Platz zum Aussteigen'); hinweis(); } const reihe = (s) => { const n = A[(i + s) % 3]; art(n === 'auto' && strasseFern() ? A[(i + 2 * s) % 3] : n); }; if (neu.has('wechsel')) reihe(1); if (neu.has('davor')) reihe(2); for (const a of A) if (neu.has(a)) art(a);
       { // Gas, aber nichts bewegt sich: sagen, wie man herauskommt
         const will = Math.max(e.gas, e.bremse, Math.hypot(e.x, e.y)) > .4 && !e.hand; fest = will && Math.hypot(sp.p.x - festOrt[0], sp.p.z - festOrt[1]) < .6 ? fest + dt : 0; if (!fest) festOrt = [sp.p.x, sp.p.z];
         if (fest > 1.8) { fest = -6; melde('Festgefahren? ' + (ein.modus === 'finger' ? '„Zur Straße“' : ein.pad ? 'Steuerkreuz hoch' : 'Taste R') + ' hilft'); }
@@ -117,6 +118,6 @@ async function los() {
   };
   for (let i = 0; i < 6000 && welt.bereit(sp.p.x, sp.p.z, 620) < 1; i++) { welt.schritt(sp.p.x, sp.p.z); balken(.8 + .2 * welt.bereit(sp.p.x, sp.p.z, 620)); await new Promise((q) => setTimeout(q, 4)); }
   let alt = performance.now(); r.setAnimationLoop((n) => { const dt = Math.min(.05, Math.max(.001, (n - alt) / 1000)); anpassen((n - alt) / 1000, n); alt = n; bild(dt); });
-  document.body.classList.add('bereit'); for (const b of $('liste').children) b.disabled = false; $('m-weiter').hidden = true; $('m-karte').hidden = true; menue.zeige('start'); hin(sp.p.x, sp.p.z, sp.richtung); wetterZeile(); window.spiel = { flieger, lage, ort, ausDaten, LAGEN, sonnenzeiten, schauer, uhr, lichtkarte, LICHT, zugang, navi, wahl, reise, menue, pause, loop: bild, welt, sp, karte, r, ein, art, hin, kamera, szene, anfangen };
+  document.body.classList.add('bereit'); for (const b of $('liste').children) b.disabled = false; $('m-weiter').hidden = true; $('m-karte').hidden = true; menue.zeige('start'); hin(sp.p.x, sp.p.z, sp.richtung); wetterZeile(); window.spiel = { flieger, lage, ort, ausDaten, LAGEN, sonnenzeiten, mondstand, mondname, schauer, uhr, lichtkarte, LICHT, zugang, navi, wahl, reise, menue, pause, loop: bild, welt, sp, karte, r, ein, art, hin, kamera, szene, anfangen };
 }
 los().catch((e) => { console.error(e); $('m-weiter').textContent = 'Geht leider nicht'; $('fehler').textContent = location.protocol === 'file:' ? 'Bitte über einen Webserver öffnen, nicht als Datei. Unter Windows startet „starten.ps1“ einen.' : 'Die Welt ließ sich nicht laden: ' + e.message; });
