@@ -10,6 +10,7 @@ export const OPTIONEN = [
   ['Stimmung'],
   ['tageszeit', 'Tageszeit', 'wahl', 'uhr', { uhr: 'Wie draußen', tag: 'Tag', abend: 'Abend', nacht: 'Nacht' }],
   ['wetter', 'Wetter', 'wahl', 'draussen', { draussen: 'Wie draußen', klar: 'Heiter', wolken: 'Bedeckt', niesel: 'Niesel', regen: 'Regen', nebel: 'Nebel', schnee: 'Schnee', gewitter: 'Gewitter' }],
+  ['flieger', 'Echte Flugzeuge am Himmel', 'schalter', true],
   ['Stadtplan und Navi'],
   ['plan', 'Größe', 'wahl', 'mittel', { aus: 'Aus', klein: 'Klein', mittel: 'Mittel', gross: 'Groß' }],
   ['drehen', 'Dreht sich mit', 'schalter', true],

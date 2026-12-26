@@ -13,6 +13,8 @@ export class Karte {
     spreizen(gross, () => { start = null; }, (f, x, y) => { const r = gross.getBoundingClientRect(), dx = x - r.width / 2, dy = y - r.height / 2, z = Math.min(3, Math.max(.12, this.zoom * f)); this.m = [this.m[0] + dx / this.zoom - dx / z, this.m[1] + dy / this.zoom - dy / z]; this.zoom = z; });
   }
   wege(g, q, f) { g.lineCap = g.lineJoin = 'round'; for (const [r, , k] of (this.sortiert ??= [...this.d.karte].sort((a, b) => a[0] - b[0]))) { if (f) { const o = k.box ??= this.kasten(k); if (o[0] > f[2] || o[2] < f[0] || o[1] > f[3] || o[3] < f[1]) continue; } g.beginPath(); for (let i = 0; i < k.length; i += 2) g.lineTo(k[i], k[i + 1]); g.strokeStyle = FARBE(r); g.lineWidth = BREIT(r) * q; g.stroke(); } }
+  /** Wohin ein Klick führt: zur Straße, wenn sie nah genug ist, sonst auch auf kleine Wege. zoom = Bildpunkte je Meter */
+  klickziel(x, z, zoom) { const s = this.naechster(x, z, 3), w = this.naechster(x, z, 1, false, 2); return w.q < s.q && s.q > 14 / zoom ? w : s; }
   /** nächster Weg: {q: Abstand, x, z, r: Richtung, name, rang} */
   naechster(x, z, mind = 0, nurName = false, hoechst = 9) {
     let best = { q: 1e9 }; for (const [r, n, k] of this.d.karte) { if (r < mind || r > hoechst || (nurName && !n)) continue; const o = k.box ??= this.kasten(k); if (o[0] - x > best.q || x - o[2] > best.q || o[1] - z > best.q || z - o[3] > best.q) continue; for (let i = 0; i < k.length - 2; i += 2) {

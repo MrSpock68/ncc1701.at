@@ -37,7 +37,7 @@ export class Spieler {
   }
   schritt(dt, e) {
     if (e.bx || e.by || e.sx || e.sy) this.ruhe = 0; else this.ruhe += dt;
-    this.kw = dreh(this.kw - e.bx - e.sx * 2.6 * dt); this.kh = begr(this.kh + e.by + e.sy * 1.7 * dt, -.25, 1.3); if (e.rad) this.weite = begr(this.weite * (1 + e.rad * .12), .5, 3);
+    this.kw = dreh(this.kw - e.bx - e.sx * 2.6 * dt); this.kh = begr(this.kh + e.by + e.sy * 1.7 * dt, -1.35, 1.3); if (e.rad) this.weite = begr(this.weite * (1 + e.rad * .12), .5, 3);
     if (e.neu.has('kamera')) this.weite = this.weite < 1.3 ? 1.7 : this.weite < 2 ? 2.6 : 1;
     if (e.neu.has('wenden')) { if (this.art === 'fuss') { this.kw = dreh(this.kw + PI); this.richtung = dreh(this.richtung + PI); } else if (!this.wende) { this.wende = PI; this.wendeS = e.x > .2 ? -1 : 1; } } if (this.art === 'fuss') this.wende = 0; if (this.wende) e = { ...e, x: 0, y: 0, gas: 0, bremse: 0, hand: 0, schnell: 0 };
     const n = max(1, Math.ceil(max(abs(this.tempo), 5) * dt / .35)); for (let i = 0; i < n; i++) {
@@ -49,6 +49,7 @@ export class Spieler {
       if (this.w.sicht(vor, { x: this.p.x, y: vor.y, z: this.p.z }) < 1) { this.p.x = vor.x; this.p.z = vor.z; this.tempo = 0; this.v.set(0, 0, 0); } // nie durch eine Wand
     }
     const R = this.w.d, g = 40; this.p.x = begr(this.p.x, g - R.hx, R.hx - g); this.p.z = begr(this.p.z, g - R.hz, R.hz - g);
+    { const s = this.fahrrad.staender.rotation, z = this.art === 'rad' && abs(this.tempo) > .3 ? 1.5 : 0; s.x += (z - s.x) * min(1, dt * 7); }
     if (this.art === 'fuss') this.mensch.gehen(dt, this.tempo, this.luft);
     else if (this.art === 'rad') { this.fahrrad.rollen(dt, this.tempo, e.gas > .1 || e.y > .1); this.fahrrad.lenker.rotation.y = this.lenk; this.mensch.o.position.set(0, 0, -.24); this.mensch.radeln(this.fahrrad); }
     else { this.auto.rollen(dt, this.tempo, this.lenk); this.mensch.sitzen(this.auto); }
@@ -129,7 +130,7 @@ export class Spieler {
     if (f !== 'fuss' && this.ruhe > .9 && abs(this.tempo) > .8) { const r = this.tempo < -1 ? this.richtung + PI : this.richtung; this.kw = dreh(this.kw + dreh(r - this.kw) * (1 - exp(-dt * 3.2))); this.kh += (.24 - this.kh) * (1 - exp(-dt * 1.2)); }
     const a = (this.blick ??= new THREE.Vector3()); const z = new THREE.Vector3(this.p.x, this.p.y + hoch, this.p.z); if (this.sprung) a.copy(z); else { a.x = z.x; a.z = z.z; a.y += (z.y - a.y) * (1 - exp(-dt * 14)); }
     const c = cos(this.kh), b = new THREE.Vector3(a.x - sin(this.kw) * c * ab, a.y + sin(this.kh) * ab, a.z - cos(this.kw) * c * ab), s = this.w.sicht(a, b), w = s < 1 ? max(.12, s - .35 / ab) : 1;
-    this.fern = this.sprung || w < this.fern ? w : this.fern + (w - this.fern) * (1 - exp(-dt * 4)); b.lerpVectors(a, b, this.fern); b.y = max(b.y, this.w.grund(b.x, b.z, b.y) + .45); { const c = this.w.tunneldecke(this.p.x, this.p.z, this.p.y + .5) ?? this.w.tunneldecke(b.x, b.z, this.p.y + .5); if (c !== null) b.y = min(b.y, c - .3); }
-    this.k.position.copy(b); this.k.lookAt(a); const fv = this.feld + (f === 'auto' ? min(16, abs(this.tempo) * .35) : 0); if (abs(fv - this.k.fov) > .05) { this.k.fov = fv; this.k.updateProjectionMatrix(); } this.sprung = false;
+    this.fern = this.sprung || w < this.fern ? w : this.fern + (w - this.fern) * (1 - exp(-dt * 4)); b.lerpVectors(a, b, this.fern); b.y = max(b.y, this.w.grund(b.x, b.z, max(b.y, this.p.y + .5)) + .45); if (this.p.y - this.w.hoehe(this.p.x, this.p.z) > 1.5) b.y = max(b.y, this.p.y + .45); /* auf einer Brücke bleibt auch die Kamera oben, selbst neben dem Geländer */ { const c = this.w.tunneldecke(this.p.x, this.p.z, this.p.y + .5) ?? this.w.tunneldecke(b.x, b.z, this.p.y + .5); if (c !== null) b.y = min(b.y, c - .3); }
+    this.k.position.copy(b); if (this.kh < 0) this.k.lookAt(b.x + sin(this.kw) * c, b.y - sin(this.kh), b.z + cos(this.kw) * c); else this.k.lookAt(a); /* Blick nach oben: der Winkel gilt, auch wenn der Boden die Kamera aufhält */ const fv = this.feld + (f === 'auto' ? min(16, abs(this.tempo) * .35) : 0); if (abs(fv - this.k.fov) > .05) { this.k.fov = fv; this.k.updateProjectionMatrix(); } this.sprung = false;
   }
 }
