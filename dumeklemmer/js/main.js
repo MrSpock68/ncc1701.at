@@ -66,7 +66,7 @@ async function los() {
   let hinAlt = ''; function hinweis() {
     document.body.dataset.modus = sp.art;
     for (const b of document.querySelectorAll('[data-art]')) b.setAttribute('aria-pressed', b.dataset.art === sp.art);
-    const n = sp.nah(), t = sp.art === 'fuss' ? { rad: 'Aufsteigen', auto: 'Einsteigen' }[n] ?? '' : Math.abs(sp.tempo) < 4 ? (sp.art === 'auto' ? 'Aussteigen' : 'Absteigen') : ''; if (t !== hinAlt) { hinAlt = t; $('hinweis').hidden = !t; if (t) $('hinweistext').textContent = t; }
+    const n = sp.nah(), t = sp.art === 'fuss' ? { rad: 'Aufsteigen', moped: 'Aufsteigen', auto: 'Einsteigen' }[n] ?? '' : Math.abs(sp.tempo) < 4 ? (sp.art === 'auto' ? 'Aussteigen' : 'Absteigen') : ''; if (t !== hinAlt) { hinAlt = t; $('hinweis').hidden = !t; if (t) $('hinweistext').textContent = t; }
   }
 
   let fest = 0, festOrt = [0, 0], wo = 0, planTakt = false, bilder = 0, zeit = 0; function woBinIch() {
@@ -89,7 +89,7 @@ async function los() {
   const licht = (dt, e) => {
     uhr.schritt(dt); lichtkarte.schritt(welt, sp.p); if (menue.lief && menue.o.wetter === 'draussen' && performance.now() - frage > 12e5 && !document.hidden) nachfragen();
     if ((dachZeit -= dt) < 0) { dachZeit = .25; dach = welt.grund(sp.p.x, sp.p.z) > sp.p.y + 2 || welt.tunneldecke(sp.p.x, sp.p.z, sp.p.y + .5) !== null; ton.regen(menue.offen ? 0 : uhr.wetter.r * (dach ? .25 : 1)); } tropfen.copy(szene.fog.color).multiplyScalar(1.25).addScalar(.06 + LICHT.nacht.value * .1); schauer.schritt(dt, uhr.wetter, kamera, tropfen, dach, r.domElement.height); const n = LICHT.nacht.value, a = sp.art === 'auto', S = Math.sin(sp.richtung), C = Math.cos(sp.richtung); lampenStoff.uniforms.hoehe.value = r.domElement.height;
-    LICHT.scheinAn.value = n < .02 ? 0 : a ? 1.5 : sp.art === 'rad' ? .7 : 0; LICHT.scheinOrt.value.set(sp.p.x + S * (a ? 1.6 : .5), sp.p.y + (a ? .62 : .85), sp.p.z + C * (a ? 1.6 : .5)); const kipp = a ? -.075 : -.13; LICHT.scheinDir.value.set(S, kipp + Math.sin(-(sp.neig?.[0] ?? 0)), C).normalize();
+    LICHT.scheinAn.value = n < .02 ? 0 : a ? 1.5 : sp.art === 'moped' ? .95 : sp.art === 'rad' ? .7 : 0; LICHT.scheinOrt.value.set(sp.p.x + S * (a ? 1.6 : .5), sp.p.y + (a ? .62 : .85), sp.p.z + C * (a ? 1.6 : .5)); const kipp = a ? -.075 : -.13; LICHT.scheinDir.value.set(S, kipp + Math.sin(-(sp.neig?.[0] ?? 0)), C).normalize();
     SCHEINWERFER.emissiveIntensity = 1 + n * 2.2; RUECKLICHT.emissiveIntensity = 1 + n * 1.6 + ((e?.bremse ?? 0) > .1 && a ? 3 : 0);
   };
   const fliegen = (dt) => { if (menue.lief && !document.hidden) flieger.schritt(dt, uhr.wetter, (a, b) => welt.sicht(a, b), r.domElement.height); const l = menue.offen ? 0 : flieger.laut * (dach ? .4 : 1); if (l !== flugton) ton.flugzeug(flugton = l); }; let flugton = 0;
@@ -103,7 +103,7 @@ async function los() {
     else if (karte.offen) { karte.steuern(dt, e); if (neu.has('karte') || neu.has('zurueck')) karteZu(); still(); }
     else {
       if (neu.has('karte')) karteAuf(); if (neu.has('pause') || (neu.has('zurueck') && !ein.pad)) pause(); if (neu.has('steuerung')) { pause(); menue.zeige('steuerung'); }
-      const A = Object.keys(ART), i = A.indexOf(sp.art); if (neu.has('ein')) { const g = sp.ein(); if (g === 'bahn') melde('Hier bleibst du besser im Auto'); else if (!g && sp.art !== 'fuss') melde(Math.abs(sp.tempo) > 4 ? 'Erst langsamer werden' : 'Hier ist kein Platz zum Aussteigen'); hinweis(); } const reihe = (s) => { const n = A[(i + s) % 3]; art(n === 'auto' && strasseFern() ? A[(i + 2 * s) % 3] : n); }; if (neu.has('wechsel')) reihe(1); if (neu.has('davor')) reihe(2); for (const a of A) if (neu.has(a)) art(a);
+      const A = Object.keys(ART), i = A.indexOf(sp.art); if (neu.has('ein')) { const g = sp.ein(); if (g === 'bahn') melde('Hier bleibst du besser im Auto'); else if (!g && sp.art !== 'fuss') melde(Math.abs(sp.tempo) > 4 ? 'Erst langsamer werden' : 'Hier ist kein Platz zum Aussteigen'); hinweis(); } const reihe = (s) => { const n = A[(i + s) % A.length]; art(n === 'auto' && strasseFern() ? A[(i + 2 * s) % A.length] : n); }; if (neu.has('wechsel')) reihe(1); if (neu.has('davor')) reihe(A.length - 1); for (const a of A) if (neu.has(a)) art(a);
       { // Gas, aber nichts bewegt sich: sagen, wie man herauskommt
         const will = Math.max(e.gas, e.bremse, Math.hypot(e.x, e.y)) > .4 && !e.hand; fest = will && Math.hypot(sp.p.x - festOrt[0], sp.p.z - festOrt[1]) < .6 ? fest + dt : 0; if (!fest) festOrt = [sp.p.x, sp.p.z];
         if (fest > 1.8) { fest = -6; melde('Festgefahren? ' + (ein.modus === 'finger' ? '„Zur Straße“' : ein.pad ? 'Steuerkreuz hoch' : 'Taste R') + ' hilft'); }
