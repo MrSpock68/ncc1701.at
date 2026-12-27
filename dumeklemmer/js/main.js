@@ -10,6 +10,7 @@ import { Finger } from './finger.js';
 import { ampelZeit } from './stoffe.js';
 import { Navi } from './autobahn.js';
 import { LICHT, Lichtkarte, Tageszeit, lampenStoff, sonnenzeiten, mondstand, mondname } from './licht.js';
+import { Wald, jahrestag } from './wald.js';
 import { LAGEN, Niederschlag, ausDaten, holen } from './wetter.js';
 import { RUECKLICHT, SCHEINWERFER } from './figuren.js';
 import { Flieger, lage, ort } from './flieger.js';
@@ -23,7 +24,7 @@ async function los() {
   const uhr = new Tageszeit({ szene, sonne, umgebung, renderer: r }), lichtkarte = new Lichtkarte(r), schauer = new Niederschlag(szene), flieger = new Flieger(szene, kamera, $('flugzeug')), himmel = uhr.himmel, SONNE = uhr.richtung;
   const groesse = () => { r.setSize(innerWidth, innerHeight, false); kamera.aspect = innerWidth / innerHeight; kamera.updateProjectionMatrix(); }; addEventListener('resize', groesse); groesse();
 
-  const welt = new Welt(szene); await welt.laden(balken); const karte = new Karte(welt, $('karte'), $('mini')), sp = new Spieler(szene, welt, kamera), ein = new Eingabe(flaeche), ton = new Ton(); let S = 85; const Q = { sparsam: [1, 0, 60, 90, 260], niedrig: [.8, 1024, 60, 120, 350], mittel: [1.25, 2048, 85, 190, 520], hoch: [2, 4096, 120, 320, 900], ultra: [2, 4096, 150, 600, 1500] };
+  const welt = new Welt(szene), wald = welt.baeume = new Wald(szene, r); await welt.laden(balken); const karte = new Karte(welt, $('karte'), $('mini')), sp = new Spieler(szene, welt, kamera), ein = new Eingabe(flaeche), ton = new Ton(); let S = 85; const Q = { sparsam: [1, 0, 60, 16, 45], niedrig: [.8, 1024, 60, 22, 65], mittel: [1.25, 2048, 85, 32, 90], hoch: [2, 4096, 120, 45, 125], ultra: [2, 4096, 150, 70, 180] };
   const hin = (x, z, w, name, bahn) => { sp.setze(x, z, w, bahn); if (name) melde(name); }; let mt; function melde(t) { $('meldung').textContent = t; $('meldung').classList.add('an'); clearTimeout(mt); mt = setTimeout(() => $('meldung').classList.remove('an'), 2600); }
   const strasse = (x, z) => { const n = karte.klickziel(x, z, karte.zoom); reise(n.x, n.z, n.r, n.name); }, zurueck = () => { const n = karte.naechster(sp.p.x, sp.p.z, 3, false, sp.art === 'auto' ? 9 : 7); reise(n.x, n.z, Math.cos(n.r - sp.richtung) < 0 ? n.r + Math.PI : n.r, n.name); }; // zu Fuß und mit dem Rad nie auf die Autobahn
   // Weiter Sprung: erst die Umgebung laden, dann loslassen
@@ -42,7 +43,8 @@ async function los() {
   const nachfragen = async () => { frage = performance.now(); const m = await holen(), erst = !messung; if (!m) return; messung = m; if (menue.o.wetter === 'draussen') uhr.wetterwechsel(m.lage, erst && !!unterwegs); wetterZeile(); };
   const wetterZeile = () => { const z = sonnenzeiten().map((t) => t.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })), t = []; if (menue.o.wetter === 'draussen' && messung) t.push(`${messung.ort}: ${messung.grad === null || messung.grad === undefined ? '' : Math.round(messung.grad) + ' °C, '}${messung.lage.text}`); if (z.length === 2) t.push(`Sonne ${z[0]} bis ${z[1]} Uhr`); t.push(mondname(mondstand())); $('wetter').textContent = t.join(' · '); };
   const anwenden = (o, k) => {
-    if (!k || k === 'qualitaet') { const [px, sch, um, nah, mit] = Q[o.qualitaet] ?? Q.hoch; S = um; basis = px < 1 ? px : Math.min(devicePixelRatio, px); teil = 1; r.setPixelRatio(basis); groesse(); sonne.castShadow = sch > 0; sonne.shadow.mapSize.set(sch || 1024, sch || 1024); sonne.shadow.map?.dispose(); sonne.shadow.map = null; Object.assign(sonne.shadow.camera, { left: -S, right: S, top: S, bottom: -S }); sonne.shadow.camera.updateProjectionMatrix(); welt.stufen = [nah, mit]; }
+    if (!k || k === 'qualitaet') { const [px, sch, um, nah, mit] = Q[o.qualitaet] ?? Q.hoch; S = um; basis = px < 1 ? px : Math.min(devicePixelRatio, px); teil = 1; r.setPixelRatio(basis); groesse(); sonne.castShadow = sch > 0; sonne.shadow.mapSize.set(sch || 1024, sch || 1024); sonne.shadow.map?.dispose(); sonne.shadow.map = null; Object.assign(sonne.shadow.camera, { left: -S, right: S, top: S, bottom: -S }); sonne.shadow.camera.updateProjectionMatrix(); wald.nah = nah; wald.mitte = mit; wald.neu = true; }
+    if (!k || k === 'jahreszeit') wald.jahr(jahrestag(o.jahreszeit));
     if (!k || k === 'tageszeit') uhr.waehle(o.tageszeit, !k); if (!k || k === 'wetter') wetterStellen(!k); welt.weite = uhr.weite = o.weite * 1000; uhr.setze(); sp.feld = o.feld; sp.hilfe = o.lenkhilfe; ton.stelle(o.laut / 100); ein.empf = [o.maus / 100, o.stick / 100, o.umkehr ? -1 : 1]; $('plan').className = o.plan; $('bps').hidden = !o.bps; if (flieger.an && !o.flieger) { flieger.leeren(); ton.flugzeug(0); } flieger.an = o.flieger;
   };
   const wahl = new Startwahl(welt.d, (x, z, w, n) => { menue.lief = true; anfangen(); reise(x, z, w, n); }, (x, z, k) => karte.klickziel(x, z, k));
@@ -87,13 +89,13 @@ async function los() {
   const naviTakt = () => navi.zeig(menue.o.navi && sp.art === 'auto' && !menue.offen && !!welt.bahn(sp.p.x, sp.p.z, sp.p.y), sp.p.x, sp.p.z, sp.richtung);
   // Tageszeit, Laternen und Scheinwerfer
   const licht = (dt, e) => {
-    uhr.schritt(dt); lichtkarte.schritt(welt, sp.p); if (menue.lief && menue.o.wetter === 'draussen' && performance.now() - frage > 12e5 && !document.hidden) nachfragen();
+    wald.schritt(dt, sp.p.x, sp.p.z, uhr.wetter.wind, (a, b) => welt.hoehe(a, b), SONNE); uhr.schritt(dt); lichtkarte.schritt(welt, sp.p); if (menue.lief && menue.o.wetter === 'draussen' && performance.now() - frage > 12e5 && !document.hidden) nachfragen();
     if ((dachZeit -= dt) < 0) { dachZeit = .25; dach = welt.grund(sp.p.x, sp.p.z) > sp.p.y + 2 || welt.tunneldecke(sp.p.x, sp.p.z, sp.p.y + .5) !== null; ton.regen(menue.offen ? 0 : uhr.wetter.r * (dach ? .25 : 1)); } tropfen.copy(szene.fog.color).multiplyScalar(1.25).addScalar(.06 + LICHT.nacht.value * .1); schauer.schritt(dt, uhr.wetter, kamera, tropfen, dach, r.domElement.height); const n = LICHT.nacht.value, a = sp.art === 'auto', S = Math.sin(sp.richtung), C = Math.cos(sp.richtung); lampenStoff.uniforms.hoehe.value = r.domElement.height;
     LICHT.scheinAn.value = n < .02 ? 0 : a ? 1.5 : sp.art === 'moped' ? .95 : sp.art === 'rad' ? .7 : 0; LICHT.scheinOrt.value.set(sp.p.x + S * (a ? 1.6 : .5), sp.p.y + (a ? .62 : .85), sp.p.z + C * (a ? 1.6 : .5)); const kipp = a ? -.075 : -.13; LICHT.scheinDir.value.set(S, kipp + Math.sin(-(sp.neig?.[0] ?? 0)), C).normalize();
     SCHEINWERFER.emissiveIntensity = 1 + n * 2.2; RUECKLICHT.emissiveIntensity = 1 + n * 1.6 + ((e?.bremse ?? 0) > .1 && a ? 3 : 0);
   };
   const fliegen = (dt) => { if (menue.lief && !document.hidden) flieger.schritt(dt, uhr.wetter, (a, b) => welt.sicht(a, b), r.domElement.height); const l = menue.offen ? 0 : flieger.laut * (dach ? .4 : 1); if (l !== flugton) ton.flugzeug(flugton = l); }; let flugton = 0;
-  const weiter = (k, namen) => { const l = Object.keys(namen), t = l[(l.indexOf(menue.o[k]) + 1) % l.length]; menue.o[k] = t; menue.baue(); menue.merke(k); melde(namen[t]); }, naechsteZeit = () => weiter('tageszeit', { uhr: 'Wie draußen 🕗', tag: 'Tag ☀️', abend: 'Abend 🌇', nacht: 'Nacht 🌙' }), naechstesWetter = () => weiter('wetter', { draussen: 'Wetter wie draußen' + (messung ? ': ' + messung.lage.text : ''), klar: 'Heiter ⛅', wolken: 'Bedeckt ☁️', niesel: 'Nieselregen 🌦️', regen: 'Regen 🌧️', nebel: 'Nebel 🌫️', schnee: 'Schnee ❄️', gewitter: 'Gewitter ⛈️' });
+  const weiter = (k, namen) => { const l = Object.keys(namen), t = l[(l.indexOf(menue.o[k]) + 1) % l.length]; menue.o[k] = t; menue.baue(); menue.merke(k); melde(namen[t]); }, naechsteZeit = () => weiter('tageszeit', { uhr: 'Wie draußen 🕗', tag: 'Tag ☀️', abend: 'Abend 🌇', nacht: 'Nacht 🌙' }), naechstesWetter = () => weiter('wetter', { draussen: 'Wetter wie draußen' + (messung ? ': ' + messung.lage.text : ''), klar: 'Heiter ⛅', wolken: 'Bedeckt ☁️', niesel: 'Nieselregen 🌦️', regen: 'Regen 🌧️', nebel: 'Nebel 🌫️', schnee: 'Schnee ❄️', gewitter: 'Gewitter ⛈️' }), naechstesJahr = () => weiter('jahreszeit', { draussen: 'Jahreszeit wie draußen', winter: 'Winter ❄️', fruehling: 'Frühling 🌱', sommer: 'Sommer 🌳', herbst: 'Herbst 🍂' });
   uhr.donner = (w) => { if (!menue.offen) ton.donner(w); }; let dachZeit = 0, dach = false; const tropfen = new THREE.Color();
   const bild = (dt) => {
     const e = ein.lies(), neu = e.neu;
@@ -109,7 +111,7 @@ async function los() {
         if (fest > 1.8) { fest = -6; melde('Festgefahren? ' + (ein.modus === 'finger' ? '„Zur Straße“' : ein.pad ? 'Steuerkreuz hoch' : 'Taste R') + ' hilft'); }
       }
       if (sp.grenze) { sp.grenze = false; melde('Hier endet Ratingen'); } if (neu.has('strasse')) zurueck();
-      if (sp.amRand) { if (sp.amRand === 'tief') zurueck(); if (performance.now() - bahnMeldung > 4000) { bahnMeldung = performance.now(); melde(NUR_AUTO); } sp.amRand = null; } if (neu.has('hupe')) ton.signal(sp.art); if (neu.has('zeit')) naechsteZeit(); if (neu.has('wetter')) naechstesWetter(); if (neu.has('ton')) melde(ton.schalter() ? 'Ton an' : 'Ton aus');
+      if (sp.amRand) { if (sp.amRand === 'tief') zurueck(); if (performance.now() - bahnMeldung > 4000) { bahnMeldung = performance.now(); melde(NUR_AUTO); } sp.amRand = null; } if (neu.has('hupe')) ton.signal(sp.art); if (neu.has('zeit')) naechsteZeit(); if (neu.has('wetter')) naechstesWetter(); if (neu.has('jahr')) naechstesJahr(); if (neu.has('ton')) melde(ton.schalter() ? 'Ton an' : 'Ton aus');
     }
     welt.schritt(sp.p.x, sp.p.z, menue.offen || karte.offen ? 12 : 4); if (!karte.offen && !(menue.offen && menue.lief)) sp.schritt(dt, e); ton.schritt(menue.offen ? 0 : dt, menue.offen ? { tempo: 0, art: 'fuss' } : sp, e); if ((wo -= dt) < 0) { wo = Math.abs(sp.tempo) > 12 ? .1 : .2; woBinIch(); naviTakt(); zugangTakt(); }
     const t = 2 * S / sonne.shadow.mapSize.x, m = (v) => Math.round(v / t / 8) * t * 8; sonne.target.position.set(m(sp.p.x), sp.p.y, m(sp.p.z)); sonne.position.copy(sonne.target.position).addScaledVector(SONNE, 200); himmel.position.copy(kamera.position); ampelZeit.value += dt;
@@ -118,6 +120,6 @@ async function los() {
   };
   for (let i = 0; i < 6000 && welt.bereit(sp.p.x, sp.p.z, 620) < 1; i++) { welt.schritt(sp.p.x, sp.p.z); balken(.8 + .2 * welt.bereit(sp.p.x, sp.p.z, 620)); await new Promise((q) => setTimeout(q, 4)); }
   let alt = performance.now(); r.setAnimationLoop((n) => { const dt = Math.min(.05, Math.max(.001, (n - alt) / 1000)); anpassen((n - alt) / 1000, n); alt = n; bild(dt); });
-  document.body.classList.add('bereit'); for (const b of $('liste').children) b.disabled = false; $('m-weiter').hidden = true; $('m-karte').hidden = true; menue.zeige('start'); hin(sp.p.x, sp.p.z, sp.richtung); wetterZeile(); window.spiel = { flieger, lage, ort, ausDaten, LAGEN, sonnenzeiten, mondstand, mondname, schauer, uhr, lichtkarte, LICHT, zugang, navi, wahl, reise, menue, pause, loop: bild, welt, sp, karte, r, ein, art, hin, kamera, szene, anfangen };
+  document.body.classList.add('bereit'); for (const b of $('liste').children) b.disabled = false; $('m-weiter').hidden = true; $('m-karte').hidden = true; menue.zeige('start'); hin(sp.p.x, sp.p.z, sp.richtung); wetterZeile(); window.spiel = { wald, flieger, lage, ort, ausDaten, LAGEN, sonnenzeiten, mondstand, mondname, schauer, uhr, lichtkarte, LICHT, zugang, navi, wahl, reise, menue, pause, loop: bild, welt, sp, karte, r, ein, art, hin, kamera, szene, anfangen };
 }
 los().catch((e) => { console.error(e); $('m-weiter').textContent = 'Geht leider nicht'; $('fehler').textContent = location.protocol === 'file:' ? 'Bitte über einen Webserver öffnen, nicht als Datei. Unter Windows startet „starten.ps1“ einen.' : 'Die Welt ließ sich nicht laden: ' + e.message; });

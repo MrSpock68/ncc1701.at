@@ -1,6 +1,7 @@
 // Gemeinsame Materialien und gemalte Texturen.
 import * as THREE from 'three';
 import { LICHT, einsetzen } from './licht.js';
+import { BODEN } from './natur.js';
 
 const RAUSCHEN = `
 float zuf(vec2 p){p=mod(p,509.);p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -9,11 +10,11 @@ float korn(vec2 p){return rau(mat2(.8,.6,-.6,.8)*p)*.5+rau(mat2(.28,.96,-.96,.28
 
 function mitKoernung(m, koernung, vor = '') {
   m.onBeforeCompile = (s) => {
-    einsetzen(s);
+    einsetzen(s); Object.assign(s.uniforms, BODEN);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWelt;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWelt=(modelMatrix*vec4(position,1.)).xyz;');
     if (vor) s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + vor);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWelt;' + RAUSCHEN)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWelt;uniform float streu;uniform vec3 streuFarbe,wiese;' + RAUSCHEN)
       .replace('#include <color_fragment>', '#include <color_fragment>\nfloat nah=1.-smoothstep(20.,140.,distance(vWelt,cameraPosition));\n' + koernung);
   };
   return m;
@@ -22,9 +23,12 @@ function mitKoernung(m, koernung, vor = '') {
 export function bodenStoff(bild) {
   return mitKoernung(new THREE.MeshLambertMaterial({ map: bild }), `
     float gr=rau(vWelt.xz*.035)*.6+rau(vWelt.xz*.17)*.4;
+    vec3 roh=diffuseColor.rgb;float wald=(1.-smoothstep(.115,.2,roh.g))*step(roh.b*1.25,roh.g),laub=wald*streu; // Waldboden ist in der Bodenkarte dunkelgrün
+    if(roh.g>roh.r*1.12&&roh.g>roh.b*1.25)diffuseColor.rgb*=wiese;
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.6,.1))),.14)*(.86+.36*gr);
     float fein=korn(vWelt.xz*2.3)*.5+korn(vWelt.xz*11.)*.5;
-    diffuseColor.rgb*=1.+nah*(fein-.5)*.6;`);
+    diffuseColor.rgb*=1.+nah*(fein-.5)*.6;
+    if(laub>.01){float fl=korn(vWelt.xz*7.),dicht=smoothstep(.62,.38,rau(vWelt.xz*.45)*.55+fl*.45+.42*(1.-laub)-.12);vec3 lf=streuFarbe*(.62+.75*mix(.5,fl,nah)+.25*gr);diffuseColor.rgb=mix(diffuseColor.rgb,lf,dicht*min(1.,laub*1.15));}`);
 }
 const ASPHALT = `
     raeum=.32;
@@ -88,7 +92,6 @@ export const dachStoff = mitKoernung(new THREE.MeshLambertMaterial({ vertexColor
     float reihe=fract(vWelt.y*5.);
     diffuseColor.rgb*=1.-nah*.28*smoothstep(.72,1.,reihe);
     diffuseColor.rgb*=.92+.16*rau(vWelt.xz*1.7+vWelt.y);`);
-export const baumStoff = new THREE.MeshLambertMaterial({ vertexColors: true });
 
 // Fassade: 4 × 4 Felder mit Fenstern. Alpha = 1 heißt "eigene Farbe behalten", 0 = mit der Hausfarbe einfärben.
 function fassade() {

@@ -1,4 +1,5 @@
 // Gelände, Kacheln nachladen, Straßen, Bäume, Schilder, Hindernisse.
+import { VAR, artVon } from './wald.js';
 import * as THREE from 'three';
 import { Bau, farbe } from './bau.js';
 import { haus, hausEcht, ZIFFERN } from './haus.js';
@@ -11,32 +12,10 @@ const F = Object.fromEntries(Object.entries({ asphalt: '#63656a', pflaster: '#8d
   beton: '#a9a79f', gelaender: '#70777c', planke: '#b4babd', laerm: '#8fa8bc', laerm2: '#7f9ab0', schiene: '#4c4642', hecke: '#4c6b35', mauer: '#99948a', zaun: '#8b7355', mast: '#888d90', holz: '#80603f', gelb: '#f2c400', notruf: '#e8761a', rot: '#c22f2a', gruen: '#2f9e55', dunkel: '#24282b' }).map(([k, v]) => [k, farbe(v)]));
 const RANG = { motorway: 9, motorway_link: 8, trunk: 8, primary: 7, secondary: 6, tertiary: 5, unclassified: 4, residential: 4, living_street: 4, pedestrian: 3, service: 3, track: 2, cycleway: 2, construction: 1 };
 
-function baumform(stufe, art) { // art: 0 Laubbaum, 1 Nadelbaum, 2 Busch
-  const nadel = art === 1, teile = [], saat = art === 2 ? 5 : nadel ? 3 : 1;
-  const dazu = (g, f, fu, sx, sy, sz, y, x = 0, z = 0) => {
-    g = g.index ? g.toNonIndexed() : g; const p = g.attributes.position, c = []; let lo = 1e9, hi = -1e9;
-    for (let i = 0; i < p.count; i++) {
-      const a = p.getX(i), b = p.getY(i), d = p.getZ(i), w = nadel || f === F.holz ? 1 : 1 + .16 * Math.sin(a * 7.3 + saat) * Math.cos(b * 6.1 + d * 5.7);
-      p.setXYZ(i, a * w * sx + x, b * w * sy + y, d * w * sz + z); lo = Math.min(lo, p.getY(i)); hi = Math.max(hi, p.getY(i));
-    }
-    for (let i = 0; i < p.count; i++) { const t = (p.getY(i) - lo) / (hi - lo); for (let k = 0; k < 3; k++) c.push(fu[k] + (f[k] - fu[k]) * t); }
-    const n = []; for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3((p.getX(i) - x) / sx, (p.getY(i) - y) / sy + .15, (p.getZ(i) - z) / sz).normalize(); n.push(v.x, v.y, v.z); }
-    teile.push([Array.from(p.array), n, c]);
-  };
-  const L = farbe('#8aa845'), D = farbe('#3f5c28'), N = farbe('#56774a'), ND = farbe('#24402c');
-  if (stufe < 2 && art !== 2) dazu(new THREE.CylinderGeometry(.55, 1, 1, stufe ? 4 : 6, 1, true), F.holz, farbe('#4a3a2c'), .021, .5, .021, .25);
-  if (art === 2) { const B = farbe('#7d9a42'), C = farbe('#33491f'); if (stufe === 0) for (const [x, y, z, r] of [[0, .42, 0, .5], [.34, .3, .12, .36], [-.3, .28, -.2, .38], [.05, .26, -.36, .34]]) dazu(new THREE.IcosahedronGeometry(1, 1), B, C, r, r * .95, r, y, x, z); else dazu(new THREE.IcosahedronGeometry(1, 0), B, C, .62, .5, .62, .36); }
-  else if (nadel) { const n = stufe === 0 ? 3 : stufe === 1 ? 2 : 1; for (let i = 0; i < n; i++) dazu(new THREE.ConeGeometry(1, 1, stufe === 0 ? 8 : 5, 1, true), N, ND, .19 - i * .045, .8 / n + .16, .19 - i * .045, .16 + .8 * (i + .5) / n); }
-  else if (stufe === 0) { dazu(new THREE.IcosahedronGeometry(1, 1), L, D, .24, .27, .24, .64); dazu(new THREE.IcosahedronGeometry(1, 1), L, D, .17, .17, .17, .52, .15, .06); dazu(new THREE.IcosahedronGeometry(1, 1), L, D, .16, .18, .16, .57, -.13, -.1); }
-  else dazu(new THREE.IcosahedronGeometry(1, 0), L, D, .29, .36, .29, .62);
-  const g = new THREE.BufferGeometry(); ['position', 'normal', 'color'].forEach((k, i) => g.setAttribute(k, new THREE.Float32BufferAttribute(teile.flatMap((t) => t[i]), 3)));
-  return g;
-}
-
 const NUMMER = S.nummernStoff(ZIFFERN);
 
 export class Welt {
-  constructor(szene) { this.lampenStand = 0; this.szene = szene; this.zellen = new Map(); this.offen = new Map(); this.reihe = []; this.laedt = 0; this.weite = 1400; this.stufen = [320, 900]; this.baeume = [0, 1, 2].map((n) => [0, 1, 2].map((s) => baumform(s, n))); }
+  constructor(szene) { this.lampenStand = 0; this.szene = szene; this.zellen = new Map(); this.offen = new Map(); this.reihe = []; this.laedt = 0; this.weite = 1400; }
 
   async laden(fortschritt) {
     document.fonts?.load?.('700 40px DINish').catch(() => {}); const d = this.d = await (await fetch('./welt/welt.json')).json(); fortschritt(.5);
@@ -179,13 +158,11 @@ export class Welt {
       const i = this.reihe.findIndex((e) => weg(e) < this.weite + 200 && this.nachbarn(e.k).every((n) => { const o = this.offen.get(n); return o && (o.j || o.gruppe); })); if (i >= 0) { const [e] = this.reihe.splice(i, 1), j = e.j; e.arbeit = true; this.arbeit = this.bauen(e, j); }
     }
     for (const ende = performance.now() + zeit; this.arbeit && performance.now() < ende;) if (this.arbeit.next().done) this.arbeit = null;
-    for (const e of this.offen.values()) for (const w of e.waelder ?? []) {
-      const q = Math.hypot(w.x - x, w.z - z), s = q < this.stufen[0] ? 0 : q < this.stufen[1] ? 1 : 2; if (s !== w.s) { w.s = s; w.netz.geometry = this.baeume[w.nadel][s]; w.netz.castShadow = q < 260; }
-    }
   }
   get fertig() { return this.offen.size > 0 && !this.laedt && !this.arbeit && !this.reihe.some((e) => { const [a, b] = e.k.split('_').map(Number); return this.boden[b * this.d.nx + a].q < this.weite; }); }
   raus(k, e) {
     const [a, b] = k.split('_').map(Number), t = this.boden[b * this.d.nx + a]; if (t.nah) { t.m.geometry = t.fern; t.m.material = this.fernStoff; t.nah.dispose(); t.nah = null; }
+    for (const w of e.waelder ?? []) this.baeume.weg(w);
     if (e.gruppe) this.szene.remove(e.gruppe); e.gruppe?.traverse((o) => { if (o.userData.eigen) { o.material.map.dispose(); o.material.dispose(); } if (o.isInstancedMesh) o.dispose(); else if (o.geometry && !o.userData.geteilt) o.geometry.dispose(); });
     for (const s of e.zellen) { const l = this.zellen.get(s)?.filter((q) => q.k !== e); if (l?.length) this.zellen.set(s, l); else this.zellen.delete(s); }
     this.offen.delete(k); if (e.lampen?.length) this.lampenStand++;
@@ -376,21 +353,13 @@ export class Welt {
     const k = (a / this.d.gruppe | 0) + '_' + (b / this.d.gruppe | 0); if (!this.bilder.get(k)) this.bilder.set(k, this.lade.loadAsync(`./welt/b_${k}.jpg`).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.flipY = false; return S.bodenStoff(t); }));
     return this.bilder.get(k);
   }
-  *wald(e, g, b) {
-    const { d } = this, [ka, kb] = e.k.split('_').map(Number), x0 = ka * d.kachel - d.hx, z0 = kb * d.kachel - d.hz, felder = new Map(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), o = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
-    for (let i = 0; i < b.length; i += 4) { const s = (b[i] / 1280 | 0) + (b[i + 1] / 1280 | 0) * 8 + b[i + 3] * 64; if (!felder.has(s)) felder.set(s, []); felder.get(s).push(i); }
-    e.waelder = [];
-    for (const [s, l] of felder) {
-      yield;
-      const nadel = s >> 6, netz = new THREE.InstancedMesh(this.baeume[nadel][2], S.baumStoff, l.length); let hs = 0;
-      l.forEach((i, n) => {
-        const x = x0 + b[i] / 10, z = z0 + b[i + 1] / 10, h = this.hoehe(x, z), gr = b[i + 2] / 10, z1 = (i * .618034) % 1; hs += h;
-        q.setFromAxisAngle(o, z1 * 6.28); m.compose(new THREE.Vector3(x, h - .1, z), q, new THREE.Vector3(gr * (.85 + z1 * .3), gr, gr * (.85 + z1 * .3))); netz.setMatrixAt(n, m); netz.setColorAt(n, c.setHSL(.24 + z1 * .05, .25, .62 + ((i * .37) % 1) * .3));
-        if (gr > 6) this.eintragen({ ax: x, az: z, bx: x, bz: z, r: gr * .02, oben: h + gr * .5 }, e);
-      });
-      const x = x0 + ((s & 7) + .5) * 128, z = z0 + ((s >> 3 & 7) + .5) * 128; netz.boundingSphere = new THREE.Sphere(new THREE.Vector3(x, hs / l.length + 8, z), 115); netz.receiveShadow = true;
-      g.add(netz); e.waelder.push({ x, z, nadel, netz, s: 2 });
+  *wald(e, g, b) { // vier Blöcke je Kachel
+    const { d } = this, [ka, kb] = e.k.split('_').map(Number), x0 = ka * d.kachel - d.hx, z0 = kb * d.kachel - d.hz, felder = [[], [], [], []]; e.waelder = [];
+    for (let i = 0; i < b.length; i += 4) {
+      if (i % 1600 === 0) yield; const x = x0 + b[i] / 10, z = z0 + b[i + 1] / 10, h = this.hoehe(x, z), gr = b[i + 2] / 10, f = (i / 4 * .618034 + .13) % 1, art = artVon(x, z, b[i + 3], gr);
+      felder[(b[i] >= 2560) + (b[i + 1] >= 2560) * 2].push(x, h - .12, z, gr, art * VAR + (f * 17 % 1 > .5 ? 1 : 0), f); if (gr > 6) this.eintragen({ ax: x, az: z, bx: x, bz: z, r: gr * .02, oben: h + gr * .5 }, e);
     }
+    for (const l of felder) if (l.length) { yield; const w = this.baeume.block(new Float32Array(l)); g.add(w.netz); e.waelder.push(w); }
   }
 }
 const TAFEL = new THREE.PlaneGeometry(1, 1);
