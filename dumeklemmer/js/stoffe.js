@@ -8,28 +8,39 @@ float zuf(vec2 p){p=mod(p,509.);p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32)
 float rau(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(zuf(i),zuf(i+vec2(1,0)),f.x),mix(zuf(i+vec2(0,1)),zuf(i+vec2(1,1)),f.x),f.y);}
 float korn(vec2 p){return rau(mat2(.8,.6,-.6,.8)*p)*.5+rau(mat2(.28,.96,-.96,.28)*p*2.17+7.3)*.5;}`;
 
-function mitKoernung(m, koernung, vor = '') {
+function mitKoernung(m, koernung, vor = '', dazu = null) {
   m.onBeforeCompile = (s) => {
-    einsetzen(s); Object.assign(s.uniforms, BODEN);
+    einsetzen(s); Object.assign(s.uniforms, BODEN, dazu ?? {});
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWelt;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWelt=(modelMatrix*vec4(position,1.)).xyz;');
     if (vor) s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + vor);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWelt;uniform float streu;uniform vec3 streuFarbe,wiese;' + RAUSCHEN)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWelt;uniform float streu,bluete;uniform vec3 streuFarbe,wiese,acker;' + (dazu ? 'uniform sampler2D arten;' : '') + RAUSCHEN)
       .replace('#include <color_fragment>', '#include <color_fragment>\nfloat nah=1.-smoothstep(20.,140.,distance(vWelt,cameraPosition));\n' + koernung);
   };
   return m;
 }
 
-export function bodenStoff(bild) {
-  return mitKoernung(new THREE.MeshLambertMaterial({ map: bild }), `
+const schluessel = (k, m) => { m.customProgramCacheKey = () => k; return m; };
+const LEER = new THREE.DataTexture(new Uint8Array([1, 0, 0, 255]), 1, 1); LEER.needsUpdate = true;
+export function bodenStoff(bild, arten = LEER) {
+  return schluessel('boden', mitKoernung(new THREE.MeshLambertMaterial({ map: bild }), `
     float gr=rau(vWelt.xz*.035)*.6+rau(vWelt.xz*.17)*.4;
     vec3 roh=diffuseColor.rgb;float wald=(1.-smoothstep(.115,.2,roh.g))*step(roh.b*1.25,roh.g),laub=wald*streu; // Waldboden ist in der Bodenkarte dunkelgrün
     if(roh.g>roh.r*1.12&&roh.g>roh.b*1.25)diffuseColor.rgb*=wiese;
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.6,.1))),.14)*(.86+.36*gr);
     float fein=korn(vWelt.xz*2.3)*.5+korn(vWelt.xz*11.)*.5;
     diffuseColor.rgb*=1.+nah*(fein-.5)*.6;
-    if(laub>.01){float fl=korn(vWelt.xz*7.),dicht=smoothstep(.62,.38,rau(vWelt.xz*.45)*.55+fl*.45+.42*(1.-laub)-.12);vec3 lf=streuFarbe*(.62+.75*mix(.5,fl,nah)+.25*gr);diffuseColor.rgb=mix(diffuseColor.rgb,lf,dicht*min(1.,laub*1.15));}`);
+    if(laub>.01){float fl=korn(vWelt.xz*7.),dicht=smoothstep(.62,.38,rau(vWelt.xz*.45)*.55+fl*.45+.42*(1.-laub)-.12);vec3 lf=streuFarbe*(.62+.75*mix(.5,fl,nah)+.25*gr);diffuseColor.rgb=mix(diffuseColor.rgb,lf,dicht*min(1.,laub*1.15));}
+    { // Flächenart: Acker mit Furchen und Fahrgassen, Wiese mit Flecken und Blüten, gemähter Sportrasen
+      vec2 zk=(vec2(korn(vWelt.xz*6.),korn(vWelt.zx*6.+9.))-.5)*1.5/vec2(textureSize(arten,0));vec4 ak=texture2D(arten,vMapUv+zk);float kl=floor(ak.r*255.+.5),wk=ak.g*4.4505896;
+      if(kl>2.5&&kl<3.5){float q=dot(vWelt.xz,vec2(-sin(wk),cos(wk))),b=fwidth(q);diffuseColor.rgb=mix(diffuseColor.rgb,acker*(.8+.4*gr)*(1.+nah*(fein-.5)*.5),.86);diffuseColor.rgb*=1.+.15*sin(q*8.4)*(1.-smoothstep(.12,.38,b))+.06*sin(q*1.05)*(1.-smoothstep(1.,3.,b));float sp=abs(abs(mod(q,21.)-10.5)-.95);diffuseColor.rgb*=1.-.3*(1.-smoothstep(.16,.26+b,sp))*(1.-smoothstep(.8,2.5,b));}
+      else if(kl>1.5&&kl<2.5){float fl=rau(vWelt.xz*.9)*.6+rau(vWelt.xz*2.7)*.4;diffuseColor.rgb*=.86+.3*fl;if(bluete>.01){vec2 z=floor(vWelt.xz*5.);float w=zuf(z);diffuseColor.rgb=mix(diffuseColor.rgb,w>.5?vec3(.75,.55,.03):vec3(.8),step(1.-bluete*.5,zuf(z+31.))*nah*.8);}}
+      else if(kl>6.5&&kl<7.5){float q=dot(vWelt.xz,vec2(-sin(wk),cos(wk)));diffuseColor.rgb*=1.+.07*sign(sin(q*.63))*(1.-smoothstep(1.,4.,fwidth(q)));}
+    }`, '', { arten: { value: arten } }));
 }
+/** Kern einer Hecke; die Blätter kommen in der Nähe dazu */
+export const heckenStoff = () => schluessel('hecke', mitKoernung(new THREE.MeshLambertMaterial(), 'vec2 ku=vec2(vWelt.x+vWelt.z*.83,vWelt.y+vWelt.z*.21-vWelt.x*.17);float kh=korn(ku*7.)*.55+korn(ku*19.)*.45;diffuseColor.rgb*=.22+.95*kh*kh+.3*kh;'));
+
 const ASPHALT = `
     raeum=.32;
     diffuseColor.rgb*=.93+.14*rau(vWelt.xz*.4);
@@ -173,3 +184,4 @@ export function schild(art, zeilen) {
   const t = new THREE.CanvasTexture(l); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   const e = { stoff: new THREE.MeshLambertMaterial({ map: t, alphaTest: art === 'halt' || art === 'maxh' || art === 'verbot' ? .5 : 0 }), b, h }; schilder.set(k, e); return e;
 }
+export const HECKENSTOFF = [heckenStoff(), heckenStoff(), heckenStoff()]; // Thuja, Kirschlorbeer, Hainbuche

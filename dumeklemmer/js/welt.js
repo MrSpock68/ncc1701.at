@@ -8,14 +8,14 @@ import { aufstellen } from './autobahn.js';
 import { lampenStoff } from './licht.js';
 
 const ZELLE = 16;
-const F = Object.fromEntries(Object.entries({ asphalt: '#63656a', pflaster: '#8d8880', erde: '#8c7a5c', schotter: '#77706a', kies: '#9b9484', gras: '#7f8f4c', gehweg: '#a5a29b', wasser: '#4f7d8c', strich: '#e9e9e4', baustelle: '#a88d66',
+const F = Object.fromEntries(Object.entries({ asphalt: '#63656a', pflaster: '#8d8880', erde: '#8c7a5c', schotter: '#77706a', kies: '#9b9484', gras: '#7f8f4c', gehweg: '#a5a29b', wasser: '#46544a', ufer: '#6d6a4a', strich: '#e9e9e4', baustelle: '#a88d66',
   beton: '#a9a79f', gelaender: '#70777c', planke: '#b4babd', laerm: '#8fa8bc', laerm2: '#7f9ab0', schiene: '#4c4642', hecke: '#4c6b35', mauer: '#99948a', zaun: '#8b7355', mast: '#888d90', holz: '#80603f', gelb: '#f2c400', notruf: '#e8761a', rot: '#c22f2a', gruen: '#2f9e55', dunkel: '#24282b' }).map(([k, v]) => [k, farbe(v)]));
 const RANG = { motorway: 9, motorway_link: 8, trunk: 8, primary: 7, secondary: 6, tertiary: 5, unclassified: 4, residential: 4, living_street: 4, pedestrian: 3, service: 3, track: 2, cycleway: 2, construction: 1 };
 
 const NUMMER = S.nummernStoff(ZIFFERN);
 
 export class Welt {
-  constructor(szene) { this.lampenStand = 0; this.szene = szene; this.zellen = new Map(); this.offen = new Map(); this.reihe = []; this.laedt = 0; this.weite = 1400; }
+  constructor(szene) { this.lampenStand = 0; this.szene = szene; this.zellen = new Map(); this.offen = new Map(); this.arten = new Map(); this.reihe = []; this.laedt = 0; this.weite = 1400; }
 
   async laden(fortschritt) {
     document.fonts?.load?.('700 40px DINish').catch(() => {}); const d = this.d = await (await fetch('./welt/welt.json')).json(); fortschritt(.5);
@@ -126,7 +126,7 @@ export class Welt {
   sicht(a, b) {
     let frei = 1; const l = Math.hypot(b.x - a.x, b.z - a.z), gesehen = new Set();
     for (let s = 0; s <= l + 4; s += 4) for (const e of this.zellen.get(this.schluessel(a.x + (b.x - a.x) * Math.min(1, s / (l || 1)), a.z + (b.z - a.z) * Math.min(1, s / (l || 1)))) ?? []) {
-      if (e.deck || e.bahn || e.planke || e.r || gesehen.has(e)) continue; gesehen.add(e);
+      if (e.deck || e.bahn || e.planke || e.r || e.hecke || gesehen.has(e)) continue; gesehen.add(e);
       const rx = b.x - a.x, rz = b.z - a.z, sx = e.bx - e.ax, sz = e.bz - e.az, n = rx * sz - rz * sx; if (Math.abs(n) < 1e-6) continue;
       const t = ((e.ax - a.x) * sz - (e.az - a.z) * sx) / n, u = ((e.ax - a.x) * rz - (e.az - a.z) * rx) / n;
       if (t > 0 && t < frei && u >= 0 && u <= 1 && a.y + (b.y - a.y) * t < e.oben + 1) frei = t;
@@ -214,18 +214,18 @@ export class Welt {
       h[3].forEach((i, n) => e.plan[n ? 'lineTo' : 'moveTo'](x0 + h[0][i * 3] / 20, z0 + h[0][i * 3 + 1] / 20)); e.plan.closePath(); if (h[7]) { const i = h[3][0] * 3, [s, n] = h[7].split('|'); e.adr.push([x0 + h[0][i] / 20, z0 + h[0][i + 1] / 20, s, n]); }
     }
     // Wege von unten nach oben: Bach, Gehweg, Erde, Asphalt, Striche
-    for (const [a, b, k] of j.z) if (a === 'bach') this.band(unter, k, b, F.wasser, true, undefined, true);
+    for (const [a, b, k] of j.z) if (a === 'bach') this.band(unter, k, b + 1.1, F.ufer, true); for (const [a, b, k] of j.z) if (a === 'bach') this.band(unter, k, b, F.wasser, true, undefined, true);
     for (const [, b, , geh, , k] of j.s) if (geh & 1) this.gehsteig(unter, k, b, geh >> 3); // ohne runde Enden, sonst ragt der Gehweg über die Querstraße
     for (const [art, b, belag, ende, , k, decks] of [...j.s].sort((p, q) => (RANG[p[0]] ?? 1) + (p[2] ? 0 : .5) - (RANG[q[0]] ?? 1) - (q[2] ? 0 : .5))) {
       if (++takt % 3 === 0) yield; if (art === 'motorway' || art === 'motorway_link') this.bahnEin(e, art, b, k, decks);
       const f = art === 'construction' ? F.baustelle : [F.asphalt, F.pflaster, F.erde, F.schotter, F.kies, F.gras][belag];
-      if (!decks) { this.band(belag > 1 ? erde : (RANG[art] ?? 1) < 3 ? unter : weg, k, b, f, art !== 'rail' && [!(ende & 2), !(ende & 4)]); if (art === 'rail') this.gleis(hoch, k); continue; }
+      if (!decks) { this.band(belag > 1 ? erde : (RANG[art] ?? 1) < 3 ? unter : weg, k, b, f, art !== 'rail' && [!(ende & 2), !(ende & 4)]); if (art === 'rail') this.gleis(hoch, k, undefined, j.s); continue; }
       // Belag: 6 cm über der Platte, zu den Enden hin auslaufend. Gezeichnet und befahren wird dieselbe Höhe, sonst versinken die Räder
       const lage = [0]; for (let i = 2; i < k.length; i += 2) lage.push(lage.at(-1) + Math.hypot(k[i] - k[i - 2], k[i + 1] - k[i - 1])); const belagh = decks.map((h, i) => h + .06 * Math.min(1, Math.min(lage[i], lage.at(-1) - lage[i]) / 4));
       // Wo die Platte auf festem Boden aufliegt, kann eine Geländespitze durchragen: dort das Gelände mit Asphalt übermalen
       if (art !== 'rail') for (let i = 0; i < k.length / 2 - 1; i++) { const L = lage[i + 1] - lage[i], t = Math.max(1, Math.ceil(L / 2)), p = (s) => [k[i * 2] + (k[i * 2 + 2] - k[i * 2]) * s / t, k[i * 2 + 1] + (k[i * 2 + 3] - k[i * 2 + 1]) * s / t]; for (let s = 0; s < t; s++) { const m = p(s + .5), h = decks[i] + (decks[i + 1] - decks[i]) * (s + .5) / t, w = Math.atan2(p(1)[0] - p(0)[0], p(1)[1] - p(0)[1]); if ([-1, 0, 1].some((q) => this.hoehe(m[0] + Math.cos(w) * q * b / 2, m[1] - Math.sin(w) * q * b / 2) > h - .3)) this.band(weg, [...p(s), ...p(s + 1)], b, f, false); } }
-      const r = this.band(deck, k, b + .6, f, false, belagh), n = r[0].length - 1, spur = { motorway: [-1.875, 1.875], primary: [0], secondary: [0], tertiary: [0] }[art];
-      if (spur) for (const o of spur) for (let i = 1; i < r.length; i += 2) { const q = (z, v) => { const t = (o + v) / (b + .6) + .5, a = r[z][0], c = r[z][n]; return [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t + .025, a[2] + (c[2] - a[2]) * t]; }; deck.viereck(q(i, -.07), q(i - 1, -.07), q(i - 1, .07), q(i, .07), F.strich); }
+      const ueber = (w) => b / 2 + .3 * Math.min(1, Math.max(0, Math.min(w, lage.at(-1) - w)) / 3), r = this.band(deck, k, b + .6, f, false, belagh, false, art === 'rail' || lage.at(-1) < 6 ? undefined : (w) => [ueber(w), ueber(w)]), n = r[0].length - 1, spur = { motorway: [-1.875, 1.875], primary: [0], secondary: [0], tertiary: [0] }[art];
+      if (spur) for (const o of spur) for (let i = 1; i < r.length; i += 2) { const q = (z, v) => { const a = r[z][0], c = r[z][n], t = (o + v) / Math.hypot(c[0] - a[0], c[2] - a[2]) + .5; return [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t + .025, a[2] + (c[2] - a[2]) * t]; }; deck.viereck(q(i, -.07), q(i - 1, -.07), q(i - 1, .07), q(i, .07), F.strich); }
       for (let i = 1; i < r.length; i++) for (const [s, v] of [[0, 1], [n, -1]]) {
         const p = r[i - 1][s], q = r[i][s], P = [p[0], p[1] - .7, p[2]], Q = [q[0], q[1] - .7, q[2]]; if (v > 0) hoch.viereck(P, Q, q, p, F.beton); else hoch.viereck(Q, P, p, q, F.beton);
         if (s === 0) for (let c = 0; c < n; c++) { const u = (w) => [w[0], w[1] - .7, w[2]]; hoch.viereck(u(r[i - 1][c]), u(r[i][c]), u(r[i][c + 1]), u(r[i - 1][c + 1]), F.beton); }
@@ -240,7 +240,8 @@ export class Welt {
     }
     yield; for (const [ax, az, bx, bz] of j.w) this.band(strich, [ax, az, bx, bz], .14, F.strich, false);
     yield; for (const [a, k] of j.l ?? []) this.planke(a === 2 ? beton : hoch, e, a, k);
-    for (const [a, h, k] of j.z) if (a !== 'bach') this.zaun(glatt, a, h, k, e);
+    e.hecken = []; const kerne = S.HECKENSTOFF.map(() => new Bau()); for (const [a, h, k, sorte] of j.z) if (a === 'hedge') { const s = sorte ?? Math.abs(Math.round(k[0] * 7 + k[1] * 3)) % 3; this.hecke(kerne[s], k, h, s, e); } else if (a !== 'bach') this.zaun(glatt, a, h, k, e); kerne.forEach((b, i) => dazu(b, S.HECKENSTOFF[i], true)); this.heckenStand = (this.heckenStand ?? 0) + 1;
+    for (const [bel, p] of j.e ?? []) { const v = []; for (let i = 0; i < p.length; i += 2) v.push(new THREE.Vector2(p[i], p[i + 1])); let t; try { t = THREE.ShapeUtils.triangulateShape(v, []); } catch { continue; } const h = v.map((q) => [q.x, this.hoehe(q.x, q.y) + .03, q.y]); for (let [a, b, c] of t) { if ((v[b].x - v[a].x) * (v[c].y - v[a].y) - (v[b].y - v[a].y) * (v[c].x - v[a].x) > 0) [b, c] = [c, b]; (bel > 1 ? erde : unter).dreieck(h[a], h[b], h[c], [F.asphalt, F.pflaster, F.erde, F.schotter, F.kies, F.gras][bel]); } } // gerundete Einmündungen von Wegen
     e.lampen = []; for (let i = 0; i < (j.u?.length ?? 0); i += 4) this.laterne(glatt, e, ...j.u.slice(i, i + 4)); yield;
     e.ampel = { p: [], u: [], a: [], p2: [], u2: [], a2: [] }; for (const n of j.n) this.ding(g, glatt, e, n);
     if (e.ampel.p.length) for (const [k, stoff] of [['', S.ampelStoff], ['2', S.maennchenStoff]]) { const q = new THREE.BufferGeometry(); for (const [n, l, m] of [['position', 'p' + k, 3], ['uv', 'u' + k, 2], ['art', 'a' + k, 3]]) q.setAttribute(n, new THREE.Float32BufferAttribute(e.ampel[l], m)); const m = new THREE.Mesh(q, stoff); m.matrixAutoUpdate = false; m.renderOrder = 1; g.add(m); } e.ampel = null;
@@ -250,12 +251,16 @@ export class Welt {
     { const t = this.boden[kb * this.d.nx + ka], f = t.nah = this.gelaende(ka, kb, 1, true); this.bildFuer(ka, kb).then((s) => { if (t.nah === f) { t.m.geometry = f; t.m.material = s; } }, () => {}); } // beides zusammen, sonst klebt kurz das falsche Bild am Gelände
     this.szene.add(g); e.gruppe = g; e.j = null;
   }
-  gleis(bau, k, decks) {
+  gleis(bau, k, decks, wege = []) {
+    // Bahnübergang: auf befestigten Straßen keine Schwellen, die Schienen liegen bündig in der Fahrbahn
+    const RILLE = [.02, .02, .022], x0 = Math.min(...k.filter((_, i) => i % 2 === 0)) - 9, x1 = Math.max(...k.filter((_, i) => i % 2 === 0)) + 9, z0 = Math.min(...k.filter((_, i) => i % 2)) - 9, z1 = Math.max(...k.filter((_, i) => i % 2)) + 9, stuecke = [];
+    if (!decks) for (const [art, b, belag, , , w, d] of wege) if (art !== 'rail' && !d && belag < 2) for (let i = 0; i < w.length - 2; i += 2) { const [ax, az, bx, bz] = w.slice(i, i + 4); if (Math.max(ax, bx) > x0 && Math.min(ax, bx) < x1 && Math.max(az, bz) > z0 && Math.min(az, bz) < z1) stuecke.push([ax, az, bx - ax, bz - az, b / 2]); }
+    const quert = (x, z, rand) => stuecke.some(([ax, az, dx, dz, r]) => { const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(ax + dx * t - x, az + dz * t - z) < r + rand; });
     for (let i = 0; i < k.length / 2 - 1; i++) {
-      const ax = k[i * 2], az = k[i * 2 + 1], bx = k[i * 2 + 2], bz = k[i * 2 + 3], l = Math.hypot(bx - ax, bz - az) || 1, ux = (bx - ax) / l, uz = (bz - az) / l, t = Math.ceil(l / 5);
+      const ax = k[i * 2], az = k[i * 2 + 1], bx = k[i * 2 + 2], bz = k[i * 2 + 3], l = Math.hypot(bx - ax, bz - az) || 1, ux = (bx - ax) / l, uz = (bz - az) / l, nah = stuecke.length > 0, t = Math.ceil(l / (nah ? .5 : 5));
       const q = (s, o) => { const x = ax + (bx - ax) * s / t - uz * o, z = az + (bz - az) * s / t + ux * o; return [x, (decks ? Math.max(decks[i] + (decks[i + 1] - decks[i]) * s / t, this.hoehe(x, z)) : this.hoehe(x, z)) + .16, z]; };
-      for (let s = 0; s < t; s++) for (const o of [-.72, .72]) bau.strecke(q(s, o), q(s + 1, o), .13, F.schiene);
-      for (let s = .5; s < l; s += 1.3) { const p = q(s / l * t, 0); bau.kasten(p[0], p[1] - .13, p[2], .26, .1, 2.5, Math.atan2(-uz, ux), F.holz); }
+      for (let s = 0; s < t; s++) for (const o of [-.72, .72]) { const a = q(s, o), b = q(s + 1, o); if (!nah || !quert((a[0] + b[0]) / 2, (a[2] + b[2]) / 2, .1)) { bau.strecke(a, b, .13, F.schiene); continue; } const c = q(s, o * .87), d = q(s + 1, o * .87); a[1] -= .185; b[1] -= .185; c[1] -= .148; d[1] -= .148; bau.strecke(a, b, .13, F.schiene); bau.strecke(c, d, .05, RILLE); }
+      for (let s = .5; s < l; s += 1.3) { const p = q(s / l * t, 0); if (nah && quert(p[0], p[2], .45)) continue; bau.kasten(p[0], p[1] - .13, p[2], .26, .1, 2.5, Math.atan2(-uz, ux), F.holz); }
     }
   }
   planke(bau, e, art, k) { // 0 = Brückengeländer, 1 = Leitplanke, 2 = Betonwand; alle halten auf
@@ -357,8 +362,23 @@ export class Welt {
     else if (art === 'post_box') { mast(.6, .1); bau.kasten(x, h + .6, z, .5, .8, .4, w, F.gelb); }
   }
   bildFuer(a, b) {
-    const k = (a / this.d.gruppe | 0) + '_' + (b / this.d.gruppe | 0); if (!this.bilder.get(k)) this.bilder.set(k, this.lade.loadAsync(`./welt/b_${k}.jpg`).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.flipY = false; return S.bodenStoff(t); }));
+    const k = (a / this.d.gruppe | 0) + '_' + (b / this.d.gruppe | 0); if (!this.bilder.get(k)) this.bilder.set(k, Promise.all([this.lade.loadAsync(`./welt/b_${k}.jpg`), this.artenLaden(k).catch(() => undefined)]).then(([t, arten]) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.flipY = false; return S.bodenStoff(t, arten); }));
     return this.bilder.get(k);
+  }
+  /** Flächenarten zu einem Bodenbild: rot Art, grün Winkel, blau Feldfrucht. Einmal für den Prozessor, einmal für die Grafikkarte */
+  async artenLaden(k) {
+    const b = await createImageBitmap(await (await fetch(`./welt/a_${k}.png`)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), l = document.createElement('canvas'); l.width = b.width; l.height = b.height; const g = l.getContext('2d', { willReadFrequently: true }); g.drawImage(b, 0, 0); const d = g.getImageData(0, 0, l.width, l.height).data; l.width = 0; this.arten.set(k, { d, b: b.width, h: b.height });
+    const t = new THREE.DataTexture(d, b.width, b.height); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t;
+  }
+  /** [Art, Winkel in Grad, Feldfrucht] an einer Stelle; Art 0 ist befestigt oder unbekannt */
+  flaeche(x, z) {
+    const G = this.d.gruppe * this.d.kachel, a = Math.floor((x + this.d.hx) / G), b = Math.floor((z + this.d.hz) / G), q = this.arten.get(a + '_' + b); if (!q) return [0, 0, 0]; const m = 1536 / 2048, i = Math.floor((x + this.d.hx - a * G) * m), j = Math.floor((z + this.d.hz - b * G) * m); if (i >= q.b || j >= q.h) return [0, 0, 0]; const o = (j * q.b + i) * 4; return [q.d[o], q.d[o + 1], q.d[o + 2]];
+  }
+  gebaut(x, z) { return !!this.offen.get(Math.floor((x + this.d.hx) / this.d.kachel) + '_' + Math.floor((z + this.d.hz) / this.d.kachel))?.gruppe; }
+  hecke(b, k, h, sorte, e) { // Kern mit gerundeter Krone, folgt dem Gelände
+    const t = h < 1.1 ? .5 : .75; for (let i = 0; i < k.length - 2; i += 2) { const [ax, az, bx, bz] = k.slice(i, i + 4), l = Math.hypot(bx - ax, bz - az); if (l < .1) continue; const n = Math.max(1, Math.round(l / 1.6)), dx = (bx - ax) / l, dz = (bz - az) / l; this.eintragen({ hecke: true, ax, az, bx, bz, oben: Math.max(this.hoehe(ax, az), this.hoehe(bx, bz)) + h }, e, 1); e.hecken.push([ax, az, bx, bz, h, sorte, t]);
+      const quer = (s) => { const x = ax + (bx - ax) * s / n, z = az + (bz - az) * s / n, y = this.hoehe(x, z), w = Math.sin(x * 2.1 + z * 1.7) * .03; return [[-.42, -.15], [-.44, h * .8], [-.28, h * .96 + w], [.28, h * .96 + w], [.44, h * .8], [.42, -.15]].map(([o, v]) => [x - dz * o * t, y + v, z + dx * o * t]); }; let vor = quer(0); const ende = (r, um) => { for (let j = 1; j < 5; j++) um ? b.dreieck(r[0], r[j], r[j + 1], F.hecke) : b.dreieck(r[0], r[j + 1], r[j], F.hecke); }; ende(vor, false);
+      for (let s = 1; s <= n; s++) { const r = quer(s); for (let j = 0; j < 5; j++) b.viereck(vor[j], r[j], r[j + 1], vor[j + 1], F.hecke); vor = r; } ende(vor, true); }
   }
   *wald(e, g, b) { // vier Blöcke je Kachel
     const { d } = this, [ka, kb] = e.k.split('_').map(Number), x0 = ka * d.kachel - d.hx, z0 = kb * d.kachel - d.hz, felder = [[], [], [], []]; e.waelder = [];
