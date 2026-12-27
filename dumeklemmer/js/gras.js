@@ -69,6 +69,8 @@ export class Gras {
   constructor(szene, welt) {
     Object.assign(this, { szene, welt, hecken: null, hochsaison: false }); const feld = (f) => ({ value: Array.from({ length: 25 }, f) }); this.wuchs = feld(() => new THREE.Vector4(0, 1, 1, 0)); this.farben = feld(() => F('#000')); this.spitzen = feld(() => F('#000')); this.nah = new Lage(this, false); this.fern = new Lage(this, true);
   }
+  /** Höhe des Bewuchses an einer Stelle, für die Tiere */
+  hoeheBei(x, z) { const [k, w, f] = this.welt.flaeche(x, z); return this.wuchs.value[nummer(k, w, f)]?.x ?? 0; }
   get netz() { return this.nah.netz; }
   /** Stufe: Radius in m und Menge 0..1; Radius 0 schaltet ab. Hohe Früchte stehen bis zum Dreifachen */
   stufe(radius, menge) { this.nah.stufe(0, radius, menge); this.fern.stufe(radius, radius * 3.2, radius ? Math.min(1, menge) : 0); }

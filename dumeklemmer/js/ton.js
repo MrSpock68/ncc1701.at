@@ -13,6 +13,18 @@ export class Ton {
   schalter() { this.an = !this.an; this.stelle(this.laut); return this.an; }
   piep(f, l, v, t = 'sine', w = 0) { if (!this.c) return; const n = this.c.currentTime + w, o = this.c.createOscillator(), g = this.c.createGain(); o.type = t; o.frequency.value = f; g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(v, n + .008); g.gain.exponentialRampToValueAtTime(.0005, n + l); o.connect(g).connect(this.aus); o.start(n); o.stop(n + l); }
   puff(f, l, v) { if (!this.c) return; const n = this.c.currentTime, s = this.c.createBufferSource(), q = this.c.createBiquadFilter(), g = this.c.createGain(); s.buffer = this.r; q.type = 'lowpass'; q.frequency.value = f; g.gain.setValueAtTime(v, n); g.gain.exponentialRampToValueAtTime(.0005, n + l); s.connect(q).connect(g).connect(this.aus); s.start(n, Math.random()); s.stop(n + l); }
+  /** Rufe der Tiere, alles gerechnet: Tonhöhenverlauf mit Rauheit, leiser mit dem Abstand */
+  ruf(l, v, f, { art = 'sawtooth', w = 0, rau = 0, filter = 0, guete = 3 } = {}) { const c = this.c, n = c.currentTime + w, o = c.createOscillator(), g = c.createGain(); o.type = art; f.forEach((x, i) => (i ? o.frequency.linearRampToValueAtTime(x, n + l * i / (f.length - 1)) : o.frequency.setValueAtTime(x, n))); if (rau) { const m = c.createOscillator(), mg = c.createGain(); m.type = 'square'; m.frequency.value = rau; mg.gain.value = f[0] * .22; m.connect(mg).connect(o.frequency); m.start(n); m.stop(n + l); } g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(v, n + Math.min(.03, l * .2)); g.gain.setValueAtTime(v, n + l * .6); g.gain.linearRampToValueAtTime(0, n + l); let q = o; if (filter) { q = c.createBiquadFilter(); q.type = 'bandpass'; q.frequency.value = filter; q.Q.value = guete; o.connect(q); } q.connect(g).connect(this.aus); o.start(n); o.stop(n + l + .02); }
+  tier(art, abstand, was) {
+    if (!this.c) return; const v = .5 / (1 + (abstand / 13) ** 1.5), z = (a, b) => a + Math.random() * (b - a); if (v < .004) return; if (was === 'auf' && art !== 'reh') for (let i = 0; i < 6; i++) setTimeout(() => this.puff(700, .08, v * .5), i * 75);
+    if (art === 'kraehe') { const n = Math.round(z(2, 4)), f = z(430, 520); for (let i = 0; i < n; i++) this.ruf(.24, v * .5, [f, f * 1.12, f * .82], { w: i * .38, rau: 85, filter: 1350, guete: 1.6 }); }
+    else if (art === 'elster') for (let i = 0, n = Math.round(z(6, 11)); i < n; i++) this.ruf(.055, v * .5, [900, 1150, 800], { w: i * .085, rau: 160, filter: 2500, guete: 1.4 });
+    else if (art === 'taube') { const f = z(430, 470); [[0, .3], [.36, .62], [1.05, .5], [1.72, .24], [2.0, .3]].forEach(([w, l], i) => this.ruf(l, v * .34, [f * .94, f * (i === 1 ? 1.1 : 1.02), f * .92], { art: 'sine', w, rau: 0 })); }
+    else if (art === 'gans') for (let i = 0, n = Math.round(z(2, 5)); i < n; i++) { const w = i * z(.3, .5), f = z(330, 430); this.ruf(.13, v * .5, [f, f * 1.1], { w, rau: 60, filter: 1000, guete: 1.5 }); this.ruf(.17, v * .5, [f * 1.55, f * 1.3], { w: w + .13, rau: 60, filter: 1300, guete: 1.5 }); }
+    else if (art === 'schwalbe') for (let i = 0; i < 7; i++) this.ruf(.05, v * .22, [z(3600, 5200), z(3600, 5600)], { art: 'sine', w: i * z(.07, .11) });
+    else if (art === 'bussard') this.ruf(.85, v * .55, [1900, 2350, 1750, 1500], { art: 'triangle', rau: 38 }); else if (art === 'reiher') this.ruf(.4, v * .6, [300, 340, 240], { rau: 70, filter: 900, guete: 1.4 });
+    else if (art === 'reh') { if (was === 'auf') this.ruf(.22, v * .7, [330, 420, 210], { rau: 75, filter: 700, guete: 1.2 }); } else if (art === 'kauz') { this.ruf(.7, v * 1.6, [760, 800, 740], { art: 'sine' }); this.ruf(1.3, v * 1.6, [700, 830, 800, 690], { art: 'sine', w: 2.1, rau: 11 }); }
+  }
   /** Regenrauschen, menge 0..1 */
   regen(menge) { if (!this.c) return; if (!this.rg) { const s = this.c.createBufferSource(), f = this.c.createBiquadFilter(); s.buffer = this.r; s.loop = true; f.type = 'highpass'; f.frequency.value = 1400; this.rg = this.c.createGain(); this.rg.gain.value = 0; s.connect(f).connect(this.rg).connect(this.aus); s.start(); } this.rg.gain.setTargetAtTime(menge ? .012 + menge * .06 : 0, this.c.currentTime, .5); }
   /** Flugzeug in der Nähe, menge 0..1 */
@@ -28,6 +40,6 @@ export class Ton {
     this.wf.frequency.setTargetAtTime(350 + v * 28, n, .2); this.wg.gain.setTargetAtTime(.012 + Math.min(.2, v * v * (a ? .00025 : .0012)), n, .2);
     if (s.krach > 1.5) this.puff(500, .35, Math.min(.8, s.krach * .06)); s.krach = 0;
     if (s.art === 'fuss' && v > .5 && !s.luft) { this.sch += dt * (3 + v * 1.35) / Math.PI; if (this.sch > 1) { this.sch = 0; this.puff(900, .09, .12); } }
-    if ((this.vogel -= dt) < 0) { this.vogel = 2 + Math.random() * 7; const f = 2600 + Math.random() * 1800; for (let i = 0; i < 2 + Math.random() * 4; i++) this.piep(f + Math.random() * 500, .1, .022, 'sine', i * .12); }
+    if ((this.vogel -= dt * (this.singt ?? 1)) < 0) { this.vogel = 2 + Math.random() * 7; /* nachts still, im Frühling am lautesten */ const f = 2600 + Math.random() * 1800; for (let i = 0; i < 2 + Math.random() * 4; i++) this.piep(f + Math.random() * 500, .1, .022, 'sine', i * .12); }
   }
 }
