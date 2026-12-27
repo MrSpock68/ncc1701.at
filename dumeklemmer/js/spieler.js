@@ -12,9 +12,19 @@ export class Spieler {
   setze(x, z, r, bahn) { this.p.set(x, this.w.grund(x, z), z); this.v.set(0, 0, 0); this.tempo = 0; this.richtung = this.kw = r ?? this.richtung; this.ruhe = 9; this.sprung = true; if (!bahn) this.herholen(); }
   /** Rad und Auto neben die Straße stellen, da wo man gerade ist */
   herholen() {
-    const n = this.art !== 'auto' && this.strasse?.(this.p.x, this.p.z), fern = n && n.q > 60; if (fern) this.stelle('auto', n.x, n.z, n.r); // mitten im Wald wartet das Auto an der nächsten Straße
-    for (const [a, vor, seite] of [['rad', 2.6, -1.9], ['moped', 4.7, -1.9], ['auto', 8.6, -2.6]]) if (a !== this.art && !(fern && a === 'auto')) for (const [v, s] of [[vor, seite], [vor, -seite], [-vor - 3, seite], [-vor - 3, -seite], [vor + 5, 0]]) {
-    const p = this.neben(v, s), q = { ...p }; if ((!this.w.stoss(q, a === 'auto' ? 2 : .6, p.y) && this.w.sicht({ ...this.p, y: p.y + .5 }, { ...p, y: p.y + .5 }) === 1) || v > 12) { this.stelle(a, p.x, p.z, this.richtung, p.y); break; } } }
+    const n = this.art !== 'auto' && this.strasse?.(this.p.x, this.p.z), fern = n && n.q > 60; for (const a of ['rad', 'moped', 'auto']) if (a !== this.art) this.steht[a] = null; if (fern) this.stelle('auto', n.x, n.z, n.r); // mitten im Wald wartet das Auto an der nächsten Straße
+    for (const [a, vor, seite] of [['rad', 2.6, -1.9], ['moped', 4.7, -1.9], ['auto', 8.6, -2.6]]) if (a !== this.art && !(fern && a === 'auto')) {
+      const [L, B] = a === 'auto' ? [1.95, .95] : [.95, .35]; let gut = null; // fester, ebener Grund für alle vier Ecken, nichts dazwischen: sonst hängt das Auto über der Brückenkante
+      for (const f of [1, -1, 1.8, -1.8, 2.8, -2.8, 4]) for (const s of [seite, -seite, 0]) if (!gut) { const v = vor * f - (f < 0 ? 1.5 : 0), p = this.neben(v, s); if (this.parkplatz(p, L, B, a === 'auto' ? 1.35 : .5)) gut = p; }
+      gut ??= this.neben(vor, 0); this.stelle(a, gut.x, gut.z, this.richtung, gut.y);
+    }
+  }
+  parkplatz(p, L, B, r) {
+    const S = sin(this.richtung), C = cos(this.richtung), y = this.p.y + .5; if (abs(p.y - this.p.y) > 1.2 + hypot(p.x - this.p.x, p.z - this.p.z) * .12 || !this.w.inStadt(p.x, p.z)) return false;
+    let tief = 1e9, hoch = -1e9; for (const l of [-L, 0, L]) for (const b of [-B, B]) { const h = this.w.grund(p.x + S * l + C * b, p.z + C * l - S * b, p.y + .4); tief = min(tief, h); hoch = max(hoch, h); } if (hoch - tief > (L > 1 ? .75 : .4)) return false;
+    if (this.w.stoss({ x: p.x, z: p.z }, r, p.y) || this.w.stoss({ x: p.x + S * L * .6, z: p.z + C * L * .6 }, r, p.y) || this.w.stoss({ x: p.x - S * L * .6, z: p.z - C * L * .6 }, r, p.y) || this.w.sicht({ ...this.p, y }, { ...p, y: p.y + .5 }) < 1 || this.w.planke_(this.p, p)) return false;
+    return !['rad', 'moped', 'auto'].some((a) => { const s = this.steht[a]; return s && hypot(s.x - p.x, s.z - p.z) < (L > 1 || a === 'auto' ? 2.9 : 1.3); });
+  }
   neben(v, s) { const S = sin(this.richtung), C = cos(this.richtung), x = this.p.x + S * v + C * s, z = this.p.z + C * v - S * s; return { x, z, y: this.w.grund(x, z, this.p.y + 2) }; }
   stelle(a, x, z, r, von) { // von: Höhe, auf der es stehen soll, sonst landet es unter einer Brücke auf der Platte
     const y = this.w.grund(x, z, von), l = a === 'auto' ? 1.25 : .6, o = this.modell[a].o, vorn = this.w.grund(x + sin(r) * l, z + cos(r) * l, y), hint = this.w.grund(x - sin(r) * l, z - cos(r) * l, y);

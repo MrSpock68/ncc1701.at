@@ -155,6 +155,13 @@ export class Welt {
     return frei;
   }
 
+  /** Steht zwischen a und b ein Geländer oder eine Leitplanke? */
+  planke_(a, b) {
+    const l = Math.hypot(b.x - a.x, b.z - a.z), rx = b.x - a.x, rz = b.z - a.z; for (let s = 0; s <= l + 4; s += 4) { const f = Math.min(1, s / (l || 1)); for (const e of this.zellen.get(this.schluessel(a.x + rx * f, a.z + rz * f)) ?? []) {
+      if (!e.planke || e.poller || e.r || a.y + 1 < e.unten || a.y > e.oben) continue; const sx = e.bx - e.ax, sz = e.bz - e.az, n = rx * sz - rz * sx; if (Math.abs(n) < 1e-6) continue; const t = ((e.ax - a.x) * sz - (e.az - a.z) * sx) / n, u = ((e.ax - a.x) * rz - (e.az - a.z) * rx) / n; if (t > 0 && t < 1 && u >= 0 && u <= 1) return true;
+    } } return false;
+  }
+
   schritt(x, z, zeit = 40) { // zeit = ms, die pro Bild zum Bauen da sind
     // Laden (mit einem Ring Vorsprung, weil Wege über den Kachelrand laufen) → Höhen einsetzen → bauen, sobald die Nachbarn da sind
     let naechste = null; for (const b of this.boden) {
@@ -184,10 +191,10 @@ export class Welt {
     this.offen.delete(k); if (e.lampen?.length) this.lampenStand++;
   }
 
-  band(bau, k, b, f, rueck, decks) { // Band, das dem Gelände folgt
+  band(bau, k, b, f, rueck, decks, wasser) { // Band, das dem Gelände folgt; Wasser liegt quer waagerecht
     const p = [], n = k.length / 2; let hn = [];
     for (let i = 0; i < n - 1; i++) {
-      const ax = k[i * 2], az = k[i * 2 + 1], bx = k[i * 2 + 2], bz = k[i * 2 + 3], l = Math.hypot(bx - ax, bz - az), t = Math.max(1, Math.ceil(l / (b > 1 ? 3 : 4)));
+      const ax = k[i * 2], az = k[i * 2 + 1], bx = k[i * 2 + 2], bz = k[i * 2 + 3], l = Math.hypot(bx - ax, bz - az), t = Math.max(1, Math.ceil(l / (wasser ? 1.5 : b > 1 ? 3 : 4)));
       for (let s = 0; s < t; s++) { p.push([ax + (bx - ax) * s / t, az + (bz - az) * s / t]); if (decks) hn.push(decks[i] + (decks[i + 1] - decks[i]) * s / t); }
     }
     p.push([k[n * 2 - 2], k[n * 2 - 1]]); if (decks) hn.push(decks[n - 1]);
@@ -197,9 +204,10 @@ export class Welt {
       if (l1) { x1 /= l1; z1 /= l1; } if (l2) { x2 /= l2; z2 /= l2; } let x = x1 + x2, z = z1 + z2; const l = Math.hypot(x, z) || 1; x /= l; z /= l;
       const g = b / 2 / Math.max(.6, l1 && l2 ? x * x1 + z * z1 : 1), r = [];
       for (let s = 0; s <= m; s++) { const o = (s / m * 2 - 1) * g, X = q[0] - z * o, Z = q[1] + x * o; r.push([X, decks ? Math.max(hn[i], this.hoehe(X, Z)) : this.hoehe(X, Z) + .03, Z]); }
-      if (vor) for (let s = 0; s < m; s++) bau.viereck(r[s], vor[s], vor[s + 1], r[s + 1], f);
-      vor = r; reihen.push(r);
+      if (wasser) { const h = Math.max(...r.map((v) => v[1])); for (const v of r) v[1] = h; } reihen.push(r);
     }
+    const N = reihen.map((r, i) => { const a = reihen[Math.max(0, i - 1)], c = reihen[Math.min(reihen.length - 1, i + 1)], h = m >> 1, u = [c[h][0] - a[h][0], c[h][1] - a[h][1], c[h][2] - a[h][2]], q = [r[m][0] - r[0][0], r[m][1] - r[0][1], r[m][2] - r[0][2]]; let n = [u[1] * q[2] - u[2] * q[1], u[2] * q[0] - u[0] * q[2], u[0] * q[1] - u[1] * q[0]]; const l = Math.hypot(...n) || 1; n = n.map((v) => v / l * (n[1] < 0 ? -1 : 1)); return n[1] > .2 ? n : [0, 1, 0]; }); // eine Normale je Querreihe, sonst sieht man jedes Dreieck
+    reihen.forEach((r, i) => { if (vor) for (let s = 0; s < m; s++) { bau.viereck(r[s], vor[s], vor[s + 1], r[s + 1], f); const o = bau.n.length - 18, A = N[i], B = N[i - 1]; [A, B, B, A, B, A].forEach((n, j) => { for (let d = 0; d < 3; d++) bau.n[o + j * 3 + d] = n[d]; }); } vor = r; });
     if (rueck) for (const [q, r] of [[p[0], reihen[0]], [p.at(-1), reihen.at(-1)]].filter((_, i) => rueck === true || rueck[i])) for (let i = 0; i < 18; i++) { // runde Enden schließen Kreuzungen
       const e = (w) => { const X = q[0] + Math.cos(w) * b / 2, Z = q[1] + Math.sin(w) * b / 2; return [X, this.hoehe(X, Z) + .03, Z]; }, w = i * Math.PI / 9; bau.dreieck([q[0], this.hoehe(q[0], q[1]) + .03, q[1]], e(w + Math.PI / 9), e(w), f);
     }
@@ -222,7 +230,7 @@ export class Welt {
       h[3].forEach((i, n) => e.plan[n ? 'lineTo' : 'moveTo'](x0 + h[0][i * 3] / 20, z0 + h[0][i * 3 + 1] / 20)); e.plan.closePath(); if (h[7]) { const i = h[3][0] * 3, [s, n] = h[7].split('|'); e.adr.push([x0 + h[0][i] / 20, z0 + h[0][i + 1] / 20, s, n]); }
     }
     // Wege von unten nach oben: Bach, Gehweg, Erde, Asphalt, Striche
-    for (const [a, b, k] of j.z) if (a === 'bach') this.band(unter, k, b, F.wasser, true);
+    for (const [a, b, k] of j.z) if (a === 'bach') this.band(unter, k, b, F.wasser, true, undefined, true);
     for (const [, b, , geh, , k] of j.s) if (geh & 1) this.band(unter, k, b + 3.4, F.gehweg, false); // ohne runde Enden, sonst ragt der Gehweg über die Querstraße
     for (const [art, b, belag, ende, , k, decks] of [...j.s].sort((p, q) => (RANG[p[0]] ?? 1) + (p[2] ? 0 : .5) - (RANG[q[0]] ?? 1) - (q[2] ? 0 : .5))) {
       if (++takt % 3 === 0) yield; if (art === 'motorway' || art === 'motorway_link') this.bahnEin(e, art, b, k, decks);
