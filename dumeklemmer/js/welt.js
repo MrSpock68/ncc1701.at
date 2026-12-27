@@ -175,14 +175,19 @@ export class Welt {
     const s = [...S].sort((a, c) => a - c).filter((v, i, a) => !i || v - a[i - 1] > .03), aus = []; for (const v of s) { let i = 0; while (i < n - 2 && L[i + 1] < v) i++; const t = (v - L[i]) / (L[i + 1] - L[i] || 1); aus.push(k[i * 2] + (k[i * 2 + 2] - k[i * 2]) * t, k[i * 2 + 1] + (k[i * 2 + 3] - k[i * 2 + 1]) * t); }
     const bogen = (d) => (d >= W ? 1 : Math.sqrt(1 - (1 - Math.max(0, d) / W) ** 2)), breit = (v, q) => b / 2 + W * Math.min(ende & (1 << q) ? bogen(v) : 1, ende & (4 << q) ? bogen(l - v) : 1); this.band(bau, aus, b + 2 * W, F.gehweg, false, undefined, false, (v) => [breit(v, 0), breit(v, 1)]);
   }
+  /** Dreieck auf dem Gelände; auf krummem Boden geteilt, bis es überall aufliegt */
+  haften(bau, a, b, c, f, tiefe = 0) {
+    const m = (p, q) => { const x = (p[0] + q[0]) / 2, z = (p[2] + q[2]) / 2; return [x, this.hoehe(x, z) + .03, z]; }, u = m(a, b), v = m(b, c), w = m(c, a), ab = (p, q, r) => Math.abs((p[1] + q[1]) / 2 - r[1]); if (tiefe > 3 || Math.max(ab(a, b, u), ab(b, c, v), ab(c, a, w)) < .025) return bau.dreieck(a, b, c, f);
+    this.haften(bau, a, u, w, f, tiefe + 1); this.haften(bau, u, b, v, f, tiefe + 1); this.haften(bau, w, v, c, f, tiefe + 1); this.haften(bau, u, v, w, f, tiefe + 1);
+  }
   band(bau, k, b, f, rueck, decks, wasser, seiten) { // Band, das dem Gelände folgt; Wasser liegt quer waagerecht
-    const p = [], n = k.length / 2; let hn = [], weg = 0;
+    const p = [], n = k.length / 2, krumm = !decks && !wasser && b > 1; let hn = [], weg = 0, quer = 0;
     for (let i = 0; i < n - 1; i++) {
-      const ax = k[i * 2], az = k[i * 2 + 1], bx = k[i * 2 + 2], bz = k[i * 2 + 3], l = Math.hypot(bx - ax, bz - az), t = Math.max(1, Math.ceil(l / (wasser ? 1.5 : b > 1 ? 3 : 4)));
+      const ax = k[i * 2], az = k[i * 2 + 1], bx = k[i * 2 + 2], bz = k[i * 2 + 3], l = Math.hypot(bx - ax, bz - az); let t = Math.max(1, Math.ceil(l / (wasser ? 1.5 : b > 1 ? 3 : 4))); if (krumm && l > 1.2) { const nx = -(bz - az) / l * b / 2, nz = (bx - ax) / l * b / 2, h = (u, v) => this.hoehe(ax + (bx - ax) * u + nx * v, az + (bz - az) * u + nz * v); let ab = 0; for (let j = 0; j < t; j++) for (const v of [-1, 0, 1]) ab = Math.max(ab, Math.abs(h((j + .5) / t, v) - (h(j / t, v) + h((j + 1) / t, v)) / 2)); if (ab > .035) t = Math.max(t, Math.ceil(l / .9)); quer = Math.max(quer, Math.abs(h(.5, 0) - (h(.5, -1) + h(.5, 1)) / 2), Math.abs(h(.5, .5) - (h(.5, 0) + h(.5, 1)) / 2), Math.abs(h(.5, -.5) - (h(.5, 0) + h(.5, -1)) / 2)); }
       for (let s = 0; s < t; s++) { p.push([ax + (bx - ax) * s / t, az + (bz - az) * s / t]); if (decks) hn.push(decks[i] + (decks[i + 1] - decks[i]) * s / t); }
     }
     p.push([k[n * 2 - 2], k[n * 2 - 1]]); if (decks) hn.push(decks[n - 1]);
-    const m = Math.max(b > 2 ? 2 : 1, Math.ceil(b / 2.8)); let vor = null; const reihen = [];
+    const m = quer > .035 ? Math.max(3, Math.ceil(b / 1)) : Math.max(b > 2 ? 2 : 1, Math.ceil(b / 2.8)); let vor = null; const reihen = [];
     for (let i = 0; i < p.length; i++) {
       const a = p[Math.max(i - 1, 0)], q = p[i], c = p[Math.min(i + 1, p.length - 1)]; let x1 = q[0] - a[0], z1 = q[1] - a[1], x2 = c[0] - q[0], z2 = c[1] - q[1]; const l1 = Math.hypot(x1, z1), l2 = Math.hypot(x2, z2);
       if (l1) { x1 /= l1; z1 /= l1; } if (l2) { x2 /= l2; z2 /= l2; } let x = x1 + x2, z = z1 + z2; const l = Math.hypot(x, z) || 1; x /= l; z /= l;
@@ -233,15 +238,21 @@ export class Welt {
       for (let i = 0; i < k.length / 2 - 1; i++) this.eintragen({ deck: true, ax: k[i * 2], az: k[i * 2 + 1], bx: k[i * 2 + 2], bz: k[i * 2 + 3], ah: belagh[i], bh: belagh[i + 1], w: b / 2 + .3 }, e, b);
       if (art === 'rail') this.gleis(hoch, k, decks);
     }
+    const mauer = new Bau(); for (const [art, x, z, w, br, unten, oben] of j.q ?? []) { // Brücken stehen auf Pfeilern und Widerlagern
+      const c = Math.cos(w), s = Math.sin(w), H = oben - unten, an = (l, q) => [x + c * l + s * q, z - s * l + c * q], teil = (bau, l, q, y, bx, by, bz, f) => { const [X, Z] = an(l, q); bau.kasten(X, y, Z, bx, by, bz, w, f); };
+      if (art === 0) { teil(mauer, 0, 0, unten, 1.5, H - .9, br - 1, [1, 1, 1]); for (const q of [-1, 1]) teil(hoch, 0, q * (br - .8) / 2, unten, 1.8, H, .9, F.beton); teil(hoch, 0, 0, oben - .95, 1.9, .95, br, F.beton); teil(hoch, 0, 0, unten, 1.9, 1.5, br, F.beton); } // Ziegel im Betonrahmen
+      else { const d = Math.max(.7, Math.min(1.5, H * .1)), n = br > 5 ? 2 : 1; for (let i = 0; i < n; i++) teil(hoch, 0, n < 2 ? 0 : (i - .5) * (br - d), unten, d, H, d, F.beton); teil(hoch, 0, 0, oben - .9, d * 1.25, .9, br + .4, F.beton); teil(hoch, 0, 0, unten, d * 2, 1.35, n < 2 ? d * 2 : br + 1, F.beton); }
+      const [ax, az] = an(0, -br / 2), [bx, bz] = an(0, br / 2); this.eintragen({ planke: true, ax, az, bx, bz, unten: unten - 2, oben: oben - .5 }, e, 2);
+    } dazu(mauer, S.ZIEGEL, true);
     for (const t of j.t ?? []) this.tunnel(g, beton, e, t);
     for (const k of j.a ?? []) { // asphaltierte Zwickel und Ecken
       const v = []; for (let i = 0; i < k.length; i += 2) v.push(new THREE.Vector2(k[i], k[i + 1])); const h = v.map((p) => [p.x, this.hoehe(p.x, p.y) + .03, p.y]); let t; try { t = THREE.ShapeUtils.triangulateShape(v, []); } catch { continue; }
-      for (let [a, b, c] of t) { if ((v[b].x - v[a].x) * (v[c].y - v[a].y) - (v[b].y - v[a].y) * (v[c].x - v[a].x) > 0) [b, c] = [c, b]; weg.dreieck(h[a], h[b], h[c], F.asphalt); }
+      for (let [a, b, c] of t) { if ((v[b].x - v[a].x) * (v[c].y - v[a].y) - (v[b].y - v[a].y) * (v[c].x - v[a].x) > 0) [b, c] = [c, b]; this.haften(weg, h[a], h[b], h[c], F.asphalt); }
     }
     yield; for (const [ax, az, bx, bz] of j.w) this.band(strich, [ax, az, bx, bz], .14, F.strich, false);
     yield; for (const [a, k] of j.l ?? []) this.planke(a === 2 ? beton : hoch, e, a, k);
-    e.hecken = []; const kerne = S.HECKENSTOFF.map(() => new Bau()); for (const [a, h, k, sorte] of j.z) if (a === 'hedge') { const s = sorte ?? Math.abs(Math.round(k[0] * 7 + k[1] * 3)) % 3; this.hecke(kerne[s], k, h, s, e); } else if (a !== 'bach') this.zaun(glatt, a, h, k, e); kerne.forEach((b, i) => dazu(b, S.HECKENSTOFF[i], true)); this.heckenStand = (this.heckenStand ?? 0) + 1;
-    for (const [bel, p] of j.e ?? []) { const v = []; for (let i = 0; i < p.length; i += 2) v.push(new THREE.Vector2(p[i], p[i + 1])); let t; try { t = THREE.ShapeUtils.triangulateShape(v, []); } catch { continue; } const h = v.map((q) => [q.x, this.hoehe(q.x, q.y) + .03, q.y]); for (let [a, b, c] of t) { if ((v[b].x - v[a].x) * (v[c].y - v[a].y) - (v[b].y - v[a].y) * (v[c].x - v[a].x) > 0) [b, c] = [c, b]; (bel > 1 ? erde : unter).dreieck(h[a], h[b], h[c], [F.asphalt, F.pflaster, F.erde, F.schotter, F.kies, F.gras][bel]); } } // gerundete Einmündungen von Wegen
+    e.wegstuecke = []; for (const [art, b, belag, geh, , k] of j.s) if (belag !== 5) for (let i = 0; i < k.length - 2; i += 2) e.wegstuecke.push([k[i], k[i + 1], k[i + 2] - k[i], k[i + 3] - k[i + 1], b / 2 + .22 + (geh & 1 ? 1.7 : 0)]); e.hecken = []; const kerne = S.HECKENSTOFF.map(() => new Bau()); for (const [a, h, k, sorte] of j.z) if (a === 'hedge') { const s = sorte ?? Math.abs(Math.round(k[0] * 7 + k[1] * 3)) % 3; this.hecke(kerne[s], k, h, s, e); } else if (a !== 'bach') this.zaun(glatt, a, h, k, e); kerne.forEach((b, i) => dazu(b, S.HECKENSTOFF[i], true)); this.heckenStand = (this.heckenStand ?? 0) + 1;
+    for (const [bel, p] of j.e ?? []) { const v = []; for (let i = 0; i < p.length; i += 2) v.push(new THREE.Vector2(p[i], p[i + 1])); let t; try { t = THREE.ShapeUtils.triangulateShape(v, []); } catch { continue; } const h = v.map((q) => [q.x, this.hoehe(q.x, q.y) + .03, q.y]); for (let [a, b, c] of t) { if ((v[b].x - v[a].x) * (v[c].y - v[a].y) - (v[b].y - v[a].y) * (v[c].x - v[a].x) > 0) [b, c] = [c, b]; this.haften(bel > 1 ? erde : unter, h[a], h[b], h[c], [F.asphalt, F.pflaster, F.erde, F.schotter, F.kies, F.gras][bel]); } } // gerundete Einmündungen von Wegen
     e.lampen = []; for (let i = 0; i < (j.u?.length ?? 0); i += 4) this.laterne(glatt, e, ...j.u.slice(i, i + 4)); yield;
     e.ampel = { p: [], u: [], a: [], p2: [], u2: [], a2: [] }; for (const n of j.n) this.ding(g, glatt, e, n);
     if (e.ampel.p.length) for (const [k, stoff] of [['', S.ampelStoff], ['2', S.maennchenStoff]]) { const q = new THREE.BufferGeometry(); for (const [n, l, m] of [['position', 'p' + k, 3], ['uv', 'u' + k, 2], ['art', 'a' + k, 3]]) q.setAttribute(n, new THREE.Float32BufferAttribute(e.ampel[l], m)); const m = new THREE.Mesh(q, stoff); m.matrixAutoUpdate = false; m.renderOrder = 1; g.add(m); } e.ampel = null;
@@ -373,6 +384,10 @@ export class Welt {
   /** [Art, Winkel in Grad, Feldfrucht] an einer Stelle; Art 0 ist befestigt oder unbekannt */
   flaeche(x, z) {
     const G = this.d.gruppe * this.d.kachel, a = Math.floor((x + this.d.hx) / G), b = Math.floor((z + this.d.hz) / G), q = this.arten.get(a + '_' + b); if (!q) return [0, 0, 0]; const m = 1536 / 2048, i = Math.floor((x + this.d.hx - a * G) * m), j = Math.floor((z + this.d.hz - b * G) * m); if (i >= q.b || j >= q.h) return [0, 0, 0]; const o = (j * q.b + i) * 4; return [q.d[o], q.d[o + 1], q.d[o + 2]];
+  }
+  /** Wegstücke im Rechteck als [x, z, dx, dz, halbe Breite mit Rand]: das Bodenraster ist für schmale Wege zu grob */
+  wegeBei(x0, z0, x1, z1) {
+    const aus = [], K = this.d.kachel; for (let b = Math.floor((z0 + this.d.hz) / K); b <= Math.floor((z1 + this.d.hz) / K); b++) for (let a = Math.floor((x0 + this.d.hx) / K); a <= Math.floor((x1 + this.d.hx) / K); a++) for (const w of this.offen.get(a + '_' + b)?.wegstuecke ?? []) { const [ax, az, dx, dz, r] = w; if (Math.max(ax, ax + dx) + r > x0 && Math.min(ax, ax + dx) - r < x1 && Math.max(az, az + dz) + r > z0 && Math.min(az, az + dz) - r < z1) aus.push(w); } return aus;
   }
   gebaut(x, z) { return !!this.offen.get(Math.floor((x + this.d.hx) / this.d.kachel) + '_' + Math.floor((z + this.d.hz) / this.d.kachel))?.gruppe; }
   hecke(b, k, h, sorte, e) { // Kern mit gerundeter Krone, folgt dem Gelände

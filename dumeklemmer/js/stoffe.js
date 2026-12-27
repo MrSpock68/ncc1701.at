@@ -14,7 +14,7 @@ function mitKoernung(m, koernung, vor = '', dazu = null) {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWelt;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWelt=(modelMatrix*vec4(position,1.)).xyz;');
     if (vor) s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + vor);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWelt;uniform float streu,bluete;uniform vec3 streuFarbe,wiese,acker;' + (dazu ? 'uniform sampler2D arten;' : '') + RAUSCHEN)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWelt;uniform float streu,bluete;uniform vec3 streuFarbe,wiese,acker[16];' + (dazu ? 'uniform sampler2D arten;' : '') + RAUSCHEN)
       .replace('#include <color_fragment>', '#include <color_fragment>\nfloat nah=1.-smoothstep(20.,140.,distance(vWelt,cameraPosition));\n' + koernung);
   };
   return m;
@@ -33,8 +33,8 @@ export function bodenStoff(bild, arten = LEER) {
     if(laub>.01){float fl=korn(vWelt.xz*7.),dicht=smoothstep(.62,.38,rau(vWelt.xz*.45)*.55+fl*.45+.42*(1.-laub)-.12);vec3 lf=streuFarbe*(.62+.75*mix(.5,fl,nah)+.25*gr);diffuseColor.rgb=mix(diffuseColor.rgb,lf,dicht*min(1.,laub*1.15));}
     { // Flächenart: Acker mit Furchen und Fahrgassen, Wiese mit Flecken und Blüten, gemähter Sportrasen
       vec2 zk=(vec2(korn(vWelt.xz*6.),korn(vWelt.zx*6.+9.))-.5)*1.5/vec2(textureSize(arten,0));vec4 ak=texture2D(arten,vMapUv+zk);float kl=floor(ak.r*255.+.5),wk=ak.g*4.4505896;
-      if(kl>2.5&&kl<3.5){float q=dot(vWelt.xz,vec2(-sin(wk),cos(wk))),b=fwidth(q);diffuseColor.rgb=mix(diffuseColor.rgb,acker*(.8+.4*gr)*(1.+nah*(fein-.5)*.5),.86);diffuseColor.rgb*=1.+.15*sin(q*8.4)*(1.-smoothstep(.12,.38,b))+.06*sin(q*1.05)*(1.-smoothstep(1.,3.,b));float sp=abs(abs(mod(q,21.)-10.5)-.95);diffuseColor.rgb*=1.-.3*(1.-smoothstep(.16,.26+b,sp))*(1.-smoothstep(.8,2.5,b));}
-      else if(kl>1.5&&kl<2.5){float fl=rau(vWelt.xz*.9)*.6+rau(vWelt.xz*2.7)*.4;diffuseColor.rgb*=.86+.3*fl;if(bluete>.01){vec2 z=floor(vWelt.xz*5.);float w=zuf(z);diffuseColor.rgb=mix(diffuseColor.rgb,w>.5?vec3(.75,.55,.03):vec3(.8),step(1.-bluete*.5,zuf(z+31.))*nah*.8);}}
+      if(kl>2.5&&kl<3.5){int fr=min(15,int(ak.b*255.+.5));float rillen=fr==9?0.:1.;float q=dot(vWelt.xz,vec2(-sin(wk),cos(wk))),b=fwidth(q);diffuseColor.rgb=mix(diffuseColor.rgb,acker[fr]*(fr==3?1.-.4*nah:1.)*(.8+.4*gr)*(1.+nah*(fein-.5)*.5),.86);diffuseColor.rgb*=1.+rillen*.15*sin(q*8.4)*(1.-smoothstep(.12,.38,b))+.06*sin(q*1.05)*(1.-smoothstep(1.,3.,b));float sp=abs(abs(mod(q,21.)-10.5)-.95);diffuseColor.rgb*=1.-rillen*.3*(1.-smoothstep(.16,.26+b,sp))*(1.-smoothstep(.8,2.5,b));}
+      else if(kl>1.5&&kl<2.5){float fl=rau(vWelt.xz*.9)*.6+rau(vWelt.xz*2.7)*.4;diffuseColor.rgb*=.86+.3*fl;if(bluete>.01){vec2 zq=vWelt.xz*9.,z=floor(zq);float w=zuf(z),rund=1.-smoothstep(.12,.2,length(zq-z-.5-.5*(vec2(w,zuf(z+7.))-.5)));diffuseColor.rgb=mix(diffuseColor.rgb,w>.5?vec3(.75,.55,.03):vec3(.8),step(1.-bluete*.9,zuf(z+31.))*nah*.8*rund);}}
       else if(kl>6.5&&kl<7.5){float q=dot(vWelt.xz,vec2(-sin(wk),cos(wk)));diffuseColor.rgb*=1.+.07*sign(sin(q*.63))*(1.-smoothstep(1.,4.,fwidth(q)));}
     }`, '', { arten: { value: arten } }));
 }
@@ -185,3 +185,5 @@ export function schild(art, zeilen) {
   const e = { stoff: new THREE.MeshLambertMaterial({ map: t, alphaTest: art === 'halt' || art === 'maxh' || art === 'verbot' ? .5 : 0 }), b, h }; schilder.set(k, e); return e;
 }
 export const HECKENSTOFF = [heckenStoff(), heckenStoff(), heckenStoff()]; // Thuja, Kirschlorbeer, Hainbuche
+/** Ziegelmauerwerk in Weltkoordinaten: 25 mal 8 cm, versetzt, mit hellen Fugen; aus der Ferne glatt */
+export const ZIEGEL = schluessel('ziegel', mitKoernung(new THREE.MeshLambertMaterial({ color: '#8a4a36', side: THREE.DoubleSide }), `vec3 zn=cross(dFdx(vWelt),dFdy(vWelt));float zu=dot(vWelt.xz,normalize(vec2(-zn.z,zn.x)+1e-6));vec2 zq=vec2(zu/.25,vWelt.y/.083);zq.x+=.5*mod(floor(zq.y),2.);vec2 zf=fract(zq),zw=fwidth(zq);float klar=1.-smoothstep(.25,.9,max(zw.x,zw.y)),fuge=max(1.-smoothstep(.04,.04+zw.x+.01,min(zf.x,1.-zf.x)),1.-smoothstep(.1,.1+zw.y+.01,min(zf.y,1.-zf.y)));diffuseColor.rgb*=.78+.44*mix(.5,zuf(floor(zq)),klar);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.5,.47,.42),mix(.22,fuge*.85,klar));diffuseColor.rgb*=.85+.3*rau(vWelt.xz*.7+vWelt.y*.5);`));
