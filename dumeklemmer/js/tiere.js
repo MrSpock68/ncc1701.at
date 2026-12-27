@@ -115,7 +115,7 @@ export class Tiere {
     t.tiere.forEach((q, i) => { if (q.tut === 'fliegt' || q.tut === 'flieht') return; const a = i * 2.4, r = Math.sqrt(i) * 1.7; q.hin = [ziel[0] + Math.cos(a) * r, ziel[1] + Math.sin(a) * r]; q.warte = zufall(.55) + (q === von ? 0 : .12); q.vor = q.tut; q.tut = A.rennt ? 'flieht' : 'fliegt'; });
   }
   schritt(dt, sp, nacht, kamera) {
-    if (!this.an) return; const { x, z } = sp.p, w = this.welt, schnell = Math.abs(sp.tempo), laut = sp.art === 'auto' || sp.art === 'moped' ? 1.5 : sp.art === 'rad' ? 1 : schnell > 3 ? 1.1 : .8;
+    if (!this.an) return; const { x, z } = sp.p, w = this.welt, schnell = Math.abs(sp.tempo), laut = sp.sitz ? .4 /* wer still sitzt, darf näher dabei sein */ : sp.art === 'auto' || sp.art === 'moped' ? 1.5 : sp.art === 'rad' ? 1 : schnell > 3 ? 1.1 : .8;
     if ((this.takt -= dt) < 0) { this.takt = .5; this.nachschub(x, z, nacht, sp.richtung, kamera); }
     if ((this.zugtakt -= dt) < 0) { this.zugtakt = zufall(260, 120); if ((this.tag > 278 || this.tag < 70) && nacht < .4) this.keil(x, z); }
     if ((this.ruf -= dt) < 0) { this.ruf = zufall(9, 3); const l = this.trupps.filter((t) => Math.hypot(t.mitte[0] - x, t.mitte[1] - z) < 160); if (l.length) { const t = l[Math.floor(Math.random() * l.length)]; this.laut(t.art, Math.hypot(t.tiere[0].x - x, t.tiere[0].z - z, t.tiere[0].y - sp.p.y), 'ruf'); } else if (nacht > .6 && Math.random() < .35) this.laut('kauz', 60, 'ruf'); }

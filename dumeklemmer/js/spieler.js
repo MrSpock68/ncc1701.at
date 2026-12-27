@@ -9,7 +9,7 @@ export class Spieler {
     this.w = welt; this.k = kamera; this.p = new THREE.Vector3(); this.v = new THREE.Vector3(); this.richtung = 0; this.lenk = 0; this.tempo = 0; this.luft = false; this.neig = [0, 0]; this.kw = 0; this.kh = .24; this.ruhe = 9; this.fern = 1; this.weite = 1; this.art = 'fuss';
     this.mensch = mensch(); this.fahrrad = fahrrad(); this.moped = moped(); this.auto = auto(); this.szene = szene; this.feld = 62; for (const f of [this.mensch, this.fahrrad, this.moped, this.auto]) { f.o.rotation.order = 'YXZ'; szene.add(f.o); } this.modell = { fuss: this.mensch, rad: this.fahrrad, moped: this.moped, auto: this.auto }; this.steht = { rad: null, moped: null, auto: null };
   }
-  setze(x, z, r, bahn) { this.p.set(x, this.w.grund(x, z), z); this.v.set(0, 0, 0); this.tempo = 0; this.richtung = this.kw = r ?? this.richtung; this.ruhe = 9; this.sprung = true; if (!bahn) this.herholen(); }
+  setze(x, z, r, bahn) { this.loslassen(); this.p.set(x, this.w.grund(x, z), z); this.v.set(0, 0, 0); this.tempo = 0; this.richtung = this.kw = r ?? this.richtung; this.ruhe = 9; this.sprung = true; if (!bahn) this.herholen(); }
   /** Rad und Auto neben die Straße stellen, da wo man gerade ist */
   herholen() {
     const n = this.art !== 'auto' && this.strasse?.(this.p.x, this.p.z), fern = n && n.q > 60; for (const a of ['rad', 'moped', 'auto']) if (a !== this.art) this.steht[a] = null; if (fern) this.stelle('auto', n.x, n.z, n.r); // mitten im Wald wartet das Auto an der nächsten Straße
@@ -31,7 +31,24 @@ export class Spieler {
     this.steht[a] = { x, y, z, r }; o.position.set(x, y, z); o.rotation.set(-atan2(vorn - hint, 2 * l), r, a === 'auto' ? 0 : .13);
   }
   /** Fahrzeug in Reichweite, oder null */
-  nah() { let b = null, q = 3.4; if (this.art === 'fuss') for (const a of ['rad', 'moped', 'auto']) { const s = this.steht[a]; if (!s || abs(s.y - this.p.y) > 2.5) continue; const l = hypot(s.x - this.p.x, s.z - this.p.z) - (a === 'auto' ? .9 : 0); if (l < q) { q = l; b = a; } } return b; }
+  nah() { let b = null, q = 3.4; if (this.art === 'fuss') for (const a of ['rad', 'moped', 'auto']) { const s = this.steht[a]; if (!s || abs(s.y - this.p.y) > 2.5) continue; const l = hypot(s.x - this.p.x, s.z - this.p.z) - (a === 'auto' ? .9 : 0); if (l < q) { q = l; b = a; } }
+    this.platz = null; if (this.art === 'fuss' && !this.luft) for (const e of this.w.offen.values()) for (const s of e.plaetze ?? []) { const l = hypot(s.x - this.p.x, s.z - this.p.z); if (l < 1.75 && l < q && abs(s.y - this.p.y) < 1.2) { q = l; b = s.art; this.platz = s; } } return b; }
+  /** Auf die nächste Bank oder Schaukel setzen */
+  hinsetzen(s) {
+    this.sitz = s; this.sitzt = 0; this.tempo = 0; this.v.set(0, 0, 0); this.neig[0] = this.neig[1] = 0; this.richtung = s.w; this.p.set(s.x, s.y, s.z); this.schwung = 0; if (s.art === 'schaukel') { const vorn = cos(this.kw - s.w) >= 0; this.richtung = vorn ? s.w : dreh(s.w + PI); this.winkel = -.12; this.dreht = 0; this.augen = true; this.kh = .06; this.kw = this.richtung; } else { this.augen = false; this.kw = s.w; this.kh = .12; } this.ruhe = 0;
+  }
+  loslassen() { const s = this.sitz; if (!s) return; if (s.sitz) s.sitz.rotation.x = 0; this.sitz = null; this.augen = false; this.k.up.set(0, 1, 0); this.mensch.o.rotation.set(0, 0, 0); this.weite = begr(this.weite, .5, 3); }
+  aufstehen(weit = .75) { const s = this.sitz, r = this.richtung; this.loslassen(); this.p.x = s.x + sin(r) * weit; this.p.z = s.z + cos(r) * weit; this.p.y = this.w.grund(this.p.x, this.p.z, s.y + .6); this.w.stoss(this.p, .32, this.p.y); this.kh = .24; }
+  /** Sitzen: auf der Bank ausruhen, auf der Schaukel mit vor und zurück Schwung holen */
+  sitzend(dt, e) {
+    const s = this.sitz, will = hypot(e.x, e.y); this.sitzt += dt; this.p.set(s.x, s.y, s.z); this.tempo = 0; if (e.neu.has('kamera')) { this.augen = !this.augen; this.weite = 1; if (this.augen) this.kh = .06; else this.kh = .2; }
+    if (s.art === 'bank') { this.mensch.rasten(this.sitzt); const S = sin(s.w), C = cos(s.w); this.mensch.o.position.set(s.x - S * .06, s.y, s.z - C * .06); this.mensch.o.rotation.set(0, s.w, 0); if (this.sitzt > .5 && (will > .3 || e.neu.has('sprung'))) { e.neu.delete('sprung'); return this.aufstehen(); } return this.kamera(dt); }
+    const L = 1.86; for (let i = 0, n = Math.ceil(dt / .008), h = dt / n; i < n; i++) { const mit = e.y > .1 && this.dreht >= 0 ? 1 : e.y < -.1 && this.dreht <= 0 ? -1 : 0; // Schwung holen wirkt nur im richtigen Moment und immer weniger, je höher es geht
+      this.dreht += (-9.81 / L * sin(this.winkel) - this.dreht * (will < .1 && abs(this.winkel) < .12 ? .5 : .055) + mit * .8 * max(0, 1 - Math.acos(begr(cos(this.winkel) - this.dreht ** 2 * L / 19.62, -1, 1)) / 1.2)) * h; this.winkel += this.dreht * h; }
+    const beine = e.y > .1 ? 1 : e.y < -.1 ? -1 : begr(this.dreht * .35, -.6, .6); this.schwung += (beine - this.schwung) * (1 - exp(-dt * 5)); if (this.vorher && sign(this.vorher) !== sign(this.dreht) && abs(this.winkel) > .25) this.quietschen?.(abs(this.winkel)); this.vorher = this.dreht;
+    if (e.neu.has('sprung') && this.sitzt > .4) { e.neu.delete('sprung'); const v = this.dreht * L, a = this.winkel, r = this.richtung, y = s.drehpunkt - cos(a) * L, x = s.x + sin(r) * sin(a) * L, z = s.z + cos(r) * sin(a) * L; this.loslassen(); this.p.set(x, max(y - .35, this.w.grund(x, z, y)), z); if (v < 0) this.richtung = dreh(r + PI); this.tempo = min(8, abs(v) * cos(a) * 1.15); this.v.y = max(1.2, abs(v) * abs(sin(a)) * 1.2 + 1.6); this.luft = true; this.kh = .24; return this.kamera(dt); } // abspringen
+    const r = this.richtung, a = this.winkel, y = s.drehpunkt - cos(a) * L, o = this.mensch.o; this.mensch.schaukeln(this.schwung); o.rotation.set(-a, r, 0); o.position.set(s.x + sin(r) * sin(a) * L, y, s.z + cos(r) * sin(a) * L); s.sitz.rotation.x = -(cos(r - s.w) >= 0 ? a : -a); this.kamera(dt);
+  }
   /** F oder Y: ein- oder aussteigen. Liefert true, wenn etwas passiert ist. */
   ein() {
     if (this.art !== 'fuss') {
@@ -40,17 +57,18 @@ export class Spieler {
       for (const [v, s] of [[0, 1.75], [0, -1.75], [-3.2, 0], [3.2, 0]]) { const p = this.neben(v, s); if (!this.w.stoss({ ...p }, .34, p.y) && this.w.sicht({ ...this.p, y: p.y + .5 }, { ...p, y: p.y + .5 }) === 1) { ziel = p; break; } }
       if (!ziel) return false; this.wechsel('fuss', true); this.stelle(a, this.p.x, this.p.z, r, this.p.y); this.p.set(ziel.x, ziel.y, ziel.z); this.v.set(0, 0, 0); this.tempo = 0; return true;
     }
-    const a = this.nah(); if (!a) return false; const s = this.steht[a]; this.p.set(s.x, s.y, s.z); this.v.set(0, 0, 0); this.tempo = 0; this.richtung = s.r; this.wechsel(a, true); this.ruhe = 0; return true;
+    if (this.sitz) { this.aufstehen(); return true; }
+    const a = this.nah(); if (!a) return false; if (this.platz) { this.hinsetzen(this.platz); return true; } const s = this.steht[a]; this.p.set(s.x, s.y, s.z); this.v.set(0, 0, 0); this.tempo = 0; this.richtung = s.r; this.wechsel(a, true); this.ruhe = 0; return true;
   }
   /** sofort wechseln; genau = das alte Fahrzeug wird woanders abgestellt */
   wechsel(a, genau) {
-    const alt = this.art; if (a === alt) return; this.art = a; this.steht[a] = null; (a === 'auto' ? this.auto.karosse : a === 'fuss' ? this.szene : this.modell[a].o).add(this.mensch.o); this.mensch.o.rotation.set(0, 0, 0);
+    const alt = this.art; if (a === alt) return; if (this.sitz) this.aufstehen(); this.art = a; this.steht[a] = null; (a === 'auto' ? this.auto.karosse : a === 'fuss' ? this.szene : this.modell[a].o).add(this.mensch.o); this.mensch.o.rotation.set(0, 0, 0);
     this.tempo = begr(this.tempo, -3, this.art === 'fuss' ? 5 : this.art === 'rad' ? 11 : this.art === 'moped' ? 13 : 60); this.lenk = 0; if (!genau && alt !== 'fuss') this.herholen();
   }
   schritt(dt, e) {
     if (e.bx || e.by || e.sx || e.sy) this.ruhe = 0; else this.ruhe += dt;
     this.kw = dreh(this.kw - e.bx - e.sx * 2.6 * dt); this.kh = begr(this.kh + e.by + e.sy * 1.7 * dt, -1.35, 1.3); if (e.rad) this.weite = begr(this.weite * (1 + e.rad * .12), .5, 3);
-    if (e.neu.has('kamera')) this.weite = this.weite < 1.3 ? 1.7 : this.weite < 2 ? 2.6 : 1;
+    if (this.sitz) return this.sitzend(dt, e); if (e.neu.has('kamera')) this.weite = this.weite < 1.3 ? 1.7 : this.weite < 2 ? 2.6 : 1;
     if (e.neu.has('wenden')) { if (this.art === 'fuss') { this.kw = dreh(this.kw + PI); this.richtung = dreh(this.richtung + PI); } else if (!this.wende) { this.wende = PI; this.wendeS = e.x > .2 ? -1 : 1; } } if (this.art === 'fuss') this.wende = 0; if (this.wende) e = { ...e, x: 0, y: 0, gas: 0, bremse: 0, hand: 0, schnell: 0 };
     const n = max(1, Math.ceil(max(abs(this.tempo), 5) * dt / .35)); for (let i = 0; i < n; i++) {
       const vor = { x: this.p.x, y: this.p.y + .5, z: this.p.z }; if (this.wende) this.wenden(dt / n); this[{ fuss: 'laufen', rad: 'radfahren', moped: 'mopedfahren', auto: 'autofahren' }[this.art]](dt / n, e);
@@ -151,8 +169,14 @@ export class Spieler {
       else { const t = (sin(this.richtung) * n.x + cos(this.richtung) * n.z) * sign(this.tempo); if (t < 0) { this.krach = max(this.krach ?? 0, abs(this.tempo * t)); this.tempo *= 1 + t * .9; } }
     }
   }
+  /** Blick aus den eigenen Augen; auf der Schaukel kippt der Horizont mit */
+  augenblick() {
+    const s = this.sitz, a = s.art === 'schaukel' ? this.winkel : 0, r = this.richtung, q = this.qa ??= new THREE.Quaternion(), e = this.ea ??= new THREE.Euler(0, 0, 0, 'YXZ'), k = this.k; e.set(-a * .8, r, 0); q.setFromEuler(e); const kopf = new THREE.Vector3(0, s.art === 'schaukel' ? .92 : 1.42, s.art === 'schaukel' ? .06 - this.schwung * .16 : .12).applyQuaternion(q), o = this.mensch.o.position; k.position.set(o.x + kopf.x, o.y + kopf.y, o.z + kopf.z);
+    const w = this.kw - r, c = cos(this.kh), v = new THREE.Vector3(sin(w) * c, -sin(this.kh), cos(w) * c).applyQuaternion(q); k.up.set(0, 1, 0).applyQuaternion(q); k.lookAt(k.position.x + v.x, k.position.y + v.y, k.position.z + v.z); for (const m of this.versteckt ?? []) m.visible = true; this.versteckt = null; this.sprung = true;
+  }
   kamera(dt) {
-    const f = this.art, ab = { fuss: 4.6, rad: 5.6, moped: 5.8, auto: 7.6 }[f] * this.weite, hoch = { fuss: 1.55, rad: 1.6, moped: 1.5, auto: 1.35 }[f];
+    if (this.sitz && this.augen) return this.augenblick(); this.k.up.set(0, 1, 0);
+    const f = this.art, ab = { fuss: 4.6, rad: 5.6, moped: 5.8, auto: 7.6 }[f] * this.weite, hoch = this.sitz ? 1.1 : { fuss: 1.55, rad: 1.6, moped: 1.5, auto: 1.35 }[f];
     if (f !== 'fuss' && this.ruhe > .9 && abs(this.tempo) > .8) { const r = this.tempo < -1 ? this.richtung + PI : this.richtung; this.kw = dreh(this.kw + dreh(r - this.kw) * (1 - exp(-dt * 3.2))); this.kh += (.24 - this.kh) * (1 - exp(-dt * 1.2)); }
     const a = (this.blick ??= new THREE.Vector3()); const z = new THREE.Vector3(this.p.x, this.p.y + hoch, this.p.z); if (this.sprung) a.copy(z); else { a.x = z.x; a.z = z.z; a.y += (z.y - a.y) * (1 - exp(-dt * 14)); }
     const c = cos(this.kh), b = new THREE.Vector3(a.x - sin(this.kw) * c * ab, a.y + sin(this.kh) * ab, a.z - cos(this.kw) * c * ab), s = this.w.sicht(a, b), w = s < 1 ? max(.12, s - .35 / ab) : 1;

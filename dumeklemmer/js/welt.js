@@ -349,6 +349,20 @@ export class Welt {
   }
   /** Tunneldecke über einem Punkt, der in der Röhre liegt, sonst null */
   tunneldecke(x, z, y) { for (const e of this.zellen.get(this.schluessel(x, z)) ?? []) { if (!e.roehre || y < e.yu - 1 || y > e.yo) continue; const dx = e.bx - e.ax, dz = e.bz - e.az, t = ((x - e.ax) * dx + (z - e.az) * dz) / (dx * dx + dz * dz || 1); if (t > -.05 && t < 1.05 && Math.hypot(e.ax + dx * t - x, e.az + dz * t - z) < e.w + .3) return e.yo; } return null; }
+  /** Schaukelgestell mit beweglichen Sitzen; geschaukelt wird quer zum Balken, vorn ist +z */
+  schaukel(g, bau, e, x, z, w, n = 2) {
+    const S_ = Math.sin(w), C = Math.cos(w), P = (q, y, l) => [x + C * q + S_ * l, y, z - S_ * q + C * l], y0 = this.hoehe(x, z), oben = y0 + 2.45, B = n * .72 + .35, ROT = [.42, .05, .03], stab = (a, b, d, f) => { const m = Math.hypot(b[0] - a[0], b[2] - a[2]); if (m > .02) bau.strecke(a, b, d, f); else bau.kasten(a[0], a[1], a[2], d, b[1] - a[1], d, w, f); };
+    stab(P(-B - .15, oben, 0), P(B + .15, oben, 0), .11, F.holz); for (const q of [-B, B]) for (const l of [-1.05, 1.05]) { const f = P(q * 1.06, 0, l); stab([f[0], this.hoehe(f[0], f[2]) - .2, f[2]], P(q, oben, 0), .1, ROT); this.eintragen({ planke: true, ax: f[0], az: f[2], bx: f[0], bz: f[2], r: .08, unten: y0 - 1, oben: y0 + 2 }, e, 1); }
+    this.schaukelForm ??= (() => { const b = new Bau(), K = [.3, .31, .32]; for (const s of [-1, 1]) for (let i = 0; i < 14; i++) b.kasten(s * .24, -1.84 + i * .1315, 0, i & 1 ? .022 : .01, .125, i & 1 ? .01 : .022, 0, K); b.kasten(0, -1.88, 0, .52, .035, .2, 0, [.03, .03, .035]); return b.geometrie(); })();
+    for (let i = 0; i < n; i++) { const q = (i - (n - 1) / 2) * 1.4, m = new THREE.Mesh(this.schaukelForm, S.FEST ?? this.schaukelStoff ?? (this.schaukelStoff = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }))); m.position.set(...P(q, oben - .05, 0)); m.rotation.order = 'YXZ'; m.rotation.y = w; m.castShadow = true; m.userData.geteilt = true; g.add(m); const p = P(q, y0, 0); (e.plaetze ??= []).push({ art: 'schaukel', x: p[0], y: this.hoehe(p[0], p[2]), z: p[2], w, drehpunkt: oben - .05, sitz: m }); }
+  }
+  spielgeraet(bau, e, art, x, z, w) {
+    const s = Math.sin(w), c = Math.cos(w), h = this.hoehe(x, z), P = (q, y, l) => [x + c * q + s * l, h + y, z - s * q + c * l], teil = (q, l, y, bx, by, bz, f) => { const p = P(q, y, l); bau.kasten(p[0], p[1], p[2], bx, by, bz, w, f); }, BLAU = [.03, .12, .32], GELB = [.75, .42, .02], ROT = [.45, .04, .03], fest = (q1, l1, q2, l2, r, o) => { const a = P(q1, 0, l1), b = P(q2, 0, l2); this.eintragen({ planke: true, ax: a[0], az: a[2], bx: b[0], bz: b[2], r, unten: h - 1, oben: h + o }, e, 1); };
+    if (art === 'sandkasten') { for (const [q, l, bx, bz] of [[0, 1.5, 3.3, .3], [0, -1.5, 3.3, .3], [1.5, 0, .3, 2.7], [-1.5, 0, .3, 2.7]]) teil(q, l, -.1, bx, .36, bz, F.holz); const a = P(-1.4, .1, -1.4), b = P(1.4, .1, -1.4), d = P(1.4, .1, 1.4), g = P(-1.4, .1, 1.4); bau.viereck(a, g, d, b, [.62, .5, .3]); }
+    else if (art === 'wippe') { teil(0, 0, -.1, .3, .58, .3, BLAU); const k = .16; bau.strecke(P(0, .5 - k, -1.55), P(0, .5 + k, 1.55), .13, ROT); for (const v of [-1, 1]) { teil(0, v * 1.35, .55 + v * k * .87, .3, .04, .3, [.03, .03, .035]); teil(0, v * 1.02, .52 + v * k * .66, .04, .3, .04, GELB); teil(0, v * 1.02, .8 + v * k * .66, .36, .035, .035, GELB); } fest(0, -1.3, 0, 1.3, .14, .8); }
+    else { for (const q of [-.42, .42]) for (const l of [-1.75, -.95]) teil(q, l, -.15, .09, l < -1 ? 2.6 : 2.6, .09, F.holz); teil(0, -1.35, 1.5, .9, .07, .9, F.holz); for (let i = 1; i < 6; i++) teil(0, -1.78 - (6 - i) * .07, i * .27, .62, .045, .07, F.holz); for (const q of [-.43, .43]) teil(q, -1.35, 2.15, .05, .07, .85, ROT); // Rutsche: Turm hinten, Bahn nach vorn
+      const bahn = [[-.92, 1.55], [-.5, 1.42], [.9, .55], [1.45, .34], [1.95, .3]]; for (let i = 1; i < bahn.length; i++) { const [l0, y0] = bahn[i - 1], [l1, y1] = bahn[i], A = P(-.27, y0, l0), B = P(.27, y0, l0), C = P(.27, y1, l1), D = P(-.27, y1, l1); bau.viereck(A, D, C, B, [.5, .53, .55]); bau.viereck(A, B, C, D, [.4, .42, .44]); for (const q of [-.29, .29]) { const a = P(q, y0 - .04, l0), b = P(q, y0 + .2, l0), d = P(q, y1 + .2, l1), g = P(q, y1 - .04, l1); bau.viereck(a, g, d, b, GELB); bau.viereck(a, b, d, g, GELB); } } teil(0, 1.8, -.1, .3, .4, .08, F.mast); fest(0, -1.6, 0, 1.7, .36, 1.9); }
+  }
   /** Straßenlaterne; Typ 0 Wohnstraße, 1 Hauptstraße mit Ausleger, 2 Fuß- und Radweg. Der Lampenkopf leuchtet über e.lampen */
   laterne(bau, e, x, z, w, typ) {
     const h = this.hoehe(x, z), S = Math.sin(w), C = Math.cos(w), H = [4.6, 7.6, 3.5][typ], arm = [.7, 1.7, 0][typ], X = x + S * arm, Z = z + C * arm; bau.kasten(x, h - .3, z, typ === 1 ? .14 : .1, H + .3, typ === 1 ? .14 : .1, w, F.mast);
@@ -394,7 +408,12 @@ export class Welt {
       mast(t[2] ? 5.9 : 3.5, .12); kopf(x + S * .1, h + 2.35, z + C * .1);
       if (t[2]) { bau.kasten(x - C * t[2] / 2, h + 5.75, z + S * t[2] / 2, t[2], .1, .1, w, F.mast); kopf(x - C * t[2] + S * .1, h + 4.75, z + S * t[2] + C * .1); }
     }
-    else if (art === 'bench') { const s = Math.sin(w), c = Math.cos(w); bau.kasten(x, h + .4, z, 1.7, .07, .45, w, F.holz); bau.kasten(x - s * .24, h + .5, z - c * .24, 1.7, .4, .06, w, F.holz); for (const v of [-.6, .6]) bau.kasten(x + c * v, h - .1, z - s * v, .08, .52, .4, w, F.mast); }
+    else if (art === 'bench') { // Bank aus Latten, Lehne hinten (-z); man kann sich setzen und läuft nicht mehr hindurch
+      const s = Math.sin(w), c = Math.cos(w), teil = (q, l, y, bx, by, bz, f) => bau.kasten(x + c * q + s * l, h + y, z - s * q + c * l, bx, by, bz, w, f); for (const l of [-.14, 0, .14]) teil(0, l, .41, 1.7, .04, .115, F.holz); for (const y of [.54, .72]) teil(0, -.25, y, 1.7, .12, .035, F.holz); for (const q of [-.62, .62]) { teil(q, 0, -.1, .06, .51, .4, F.mast); teil(q, -.225, .4, .05, .44, .035, F.mast); }
+      (e.plaetze ??= []).push({ art: 'bank', x, y: h, z, w }); this.eintragen({ planke: true, ax: x - c * .72 - s * .05, az: z + s * .72 - c * .05, bx: x + c * .72 - s * .05, bz: z - s * .72 - c * .05, r: .14, unten: h - 1, oben: h + .85 }, e, 1);
+    }
+    else if (art === 'schaukel') this.schaukel(g, bau, e, x, z, w, t[0]);
+    else if (art === 'rutsche' || art === 'sandkasten' || art === 'wippe') this.spielgeraet(bau, e, art, x, z, w);
     else if (art === 'post_box') { mast(.6, .1); bau.kasten(x, h + .6, z, .5, .8, .4, w, F.gelb); }
   }
   bildFuer(a, b) {

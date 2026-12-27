@@ -8,7 +8,7 @@ export const OPTIONEN = [
   ['anpassen', 'Auflösung sinkt, wenn es ruckelt', 'schalter', true],
   ['bps', 'Bilder pro Sekunde zeigen', 'schalter', false],
   ['Stimmung'],
-  ['tageszeit', 'Tageszeit', 'wahl', 'uhr', { uhr: 'Wie draußen', tag: 'Tag', abend: 'Abend', nacht: 'Nacht' }],
+  ['tageszeit', 'Tageszeit', 'wahl', 'uhr', { uhr: 'Wie draußen', morgen: 'Morgen', tag: 'Tag', abend: 'Abend', nacht: 'Nacht' }],
   ['wetter', 'Wetter', 'wahl', 'draussen', { draussen: 'Wie draußen', klar: 'Heiter', wolken: 'Bedeckt', niesel: 'Niesel', regen: 'Regen', nebel: 'Nebel', schnee: 'Schnee', gewitter: 'Gewitter' }],
   ['jahreszeit', 'Jahreszeit', 'wahl', 'draussen', { draussen: 'Wie draußen', winter: 'Winter', fruehling: 'Frühling', sommer: 'Sommer', herbst: 'Herbst' }],
   ['tiere', 'Vögel und Rehe', 'schalter', true],
