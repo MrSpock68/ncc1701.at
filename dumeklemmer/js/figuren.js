@@ -20,6 +20,8 @@ function buendeln(o) {
   return o;
 }
 
+/** jemand anderes: rote Jacke, helles Haar, etwas kleiner */
+export function mitspieler() { const f = mensch(), rot = M('#b8352c'), saum = M('#7d2019'), blond = M('#b98a48'), hose = M('#4c5a4a'); f.o.traverse((o) => { if (!o.isMesh) return; o.material = { [JACKE.uuid]: rot, [SAUM.uuid]: saum, [HAAR.uuid]: blond, [HOSE.uuid]: hose }[o.material.uuid] ?? o.material; }); f.klein = .84; return f; }
 export function mensch() {
   const w = gruppe(), h = gruppe(w, 0, .92, 0), t = gruppe(h, 0, .04, 0);
   // Jacke mit Saum, Reißverschluss, Taschen und Kragen; darunter Gürtel und Hose
@@ -60,6 +62,10 @@ export function mensch() {
   }, schaukeln(schwung) { // -1 Beine angewinkelt, 1 Beine gestreckt und zurückgelehnt; Hüfte im Ursprung
     tracht(false, false, false); w.scale.setScalar(1); h.position.y = .1; h.rotation.set(0, 0, 0); t.rotation.set(-.12 - schwung * .26, 0, 0); k.rotation.set(.1 + schwung * .14, 0, 0);
     beine.forEach(([o, u], i) => { o.rotation.set(-1.5 - schwung * .12, 0, (i ? 1 : -1) * .05); u.rotation.set(1 - schwung * .82, 0, 0); }); arme.forEach(([o, u], i) => { o.rotation.set(-1.12 + schwung * .32, 0, (i ? 1 : -1) * .16); u.rotation.set(-1.28 + schwung * .2, 0, 0); });
+  }, wippen(tief, zeit) { // auf der Wippe: Hüfte im Ursprung, Hände am Griff, tief = Abstand der Hüfte zum Boden
+    tracht(false, false, false); h.position.y = .09; h.rotation.set(0, 0, 0); t.rotation.set(.12, 0, 0); k.rotation.set(-.1, Math.sin(zeit * .8) * .08, 0); const f = Math.acos(Math.min(1, Math.max(.05, (tief - .02) / .47))); beine.forEach(([o, u], i) => { o.rotation.set(-1.4, 0, (i ? 1 : -1) * .32); u.rotation.set(1.4 - f, 0, 0); }); arme.forEach(([o, u], i) => { o.rotation.set(-.75, 0, (i ? -1 : 1) * .06); u.rotation.set(-.62, 0, 0); });
+  }, rutschen(jubel) { // Beine lang, Arme hoch, wenn es schnell wird
+    tracht(false, false, false); w.scale.setScalar(1); h.position.y = .1; h.rotation.set(0, 0, 0); t.rotation.set(-.2, 0, 0); k.rotation.set(.12, 0, 0); beine.forEach(([o, u], i) => { o.rotation.set(-1.52, 0, (i ? 1 : -1) * .06); u.rotation.set(.08, 0, 0); }); arme.forEach(([o, u], i) => { o.rotation.set(-.6 - jubel * 2.1, 0, (i ? 1 : -1) * (.15 + jubel * .3)); u.rotation.set(-.35, 0, 0); });
   }, sitzen(auto) { // zurückgelehnt im Roadster, Hände am Lenkrad
     tracht(false, true, false); w.position.set(.33, .33, -.3); w.scale.setScalar(.92); h.position.y = 0; h.rotation.set(-.32, 0, 0); t.rotation.set(-.06, 0, 0); k.rotation.set(.34, 0, 0); auto.o.updateWorldMatrix(true, true);
     beine.forEach(([o, u], i) => { o.rotation.set(-1.18, 0, (i ? 1 : -1) * .05); u.rotation.set(.5, 0, 0); }); arme.forEach((g, i) => greife(g, auto.griffe[i], .28, .27, 1, 0, 0));

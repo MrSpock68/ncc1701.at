@@ -22,6 +22,7 @@ export class Ton {
     else if (art === 'taube') { const f = z(430, 470); [[0, .3], [.36, .62], [1.05, .5], [1.72, .24], [2.0, .3]].forEach(([w, l], i) => this.ruf(l, v * .34, [f * .94, f * (i === 1 ? 1.1 : 1.02), f * .92], { art: 'sine', w, rau: 0 })); }
     else if (art === 'gans') for (let i = 0, n = Math.round(z(2, 5)); i < n; i++) { const w = i * z(.3, .5), f = z(330, 430); this.ruf(.13, v * .5, [f, f * 1.1], { w, rau: 60, filter: 1000, guete: 1.5 }); this.ruf(.17, v * .5, [f * 1.55, f * 1.3], { w: w + .13, rau: 60, filter: 1300, guete: 1.5 }); }
     else if (art === 'schwalbe') for (let i = 0; i < 7; i++) this.ruf(.05, v * .22, [z(3600, 5200), z(3600, 5600)], { art: 'sine', w: i * z(.07, .11) });
+    else if (art === 'fledermaus') for (let i = 0, n = Math.round(z(4, 9)); i < n; i++) this.ruf(.018, v * .12, [z(8200, 9800), z(6000, 7200)], { art: 'sine', w: i * z(.06, .1) });
     else if (art === 'bussard') this.ruf(.85, v * .55, [1900, 2350, 1750, 1500], { art: 'triangle', rau: 38 }); else if (art === 'reiher') this.ruf(.4, v * .6, [300, 340, 240], { rau: 70, filter: 900, guete: 1.4 });
     else if (art === 'reh') { if (was === 'auf') this.ruf(.22, v * .7, [330, 420, 210], { rau: 75, filter: 700, guete: 1.2 }); } else if (art === 'kauz') { this.ruf(.7, v * 1.6, [760, 800, 740], { art: 'sine' }); this.ruf(1.3, v * 1.6, [700, 830, 800, 690], { art: 'sine', w: 2.1, rau: 11 }); }
   }

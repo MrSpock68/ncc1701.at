@@ -11,7 +11,7 @@ export const OPTIONEN = [
   ['tageszeit', 'Tageszeit', 'wahl', 'uhr', { uhr: 'Wie draußen', morgen: 'Morgen', tag: 'Tag', abend: 'Abend', nacht: 'Nacht' }],
   ['wetter', 'Wetter', 'wahl', 'draussen', { draussen: 'Wie draußen', klar: 'Heiter', wolken: 'Bedeckt', niesel: 'Niesel', regen: 'Regen', nebel: 'Nebel', schnee: 'Schnee', gewitter: 'Gewitter' }],
   ['jahreszeit', 'Jahreszeit', 'wahl', 'draussen', { draussen: 'Wie draußen', winter: 'Winter', fruehling: 'Frühling', sommer: 'Sommer', herbst: 'Herbst' }],
-  ['tiere', 'Vögel und Rehe', 'schalter', true],
+  ['tiere', 'Tiere', 'schalter', true],
   ['flieger', 'Echte Flugzeuge am Himmel', 'schalter', true],
   ['Stadtplan und Navi'],
   ['plan', 'Größe', 'wahl', 'mittel', { aus: 'Aus', klein: 'Klein', mittel: 'Mittel', gross: 'Groß' }],
