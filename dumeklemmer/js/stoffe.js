@@ -98,7 +98,7 @@ function fassade() {
   const N = 1024, Z = N / 4, mach = () => { const k = document.createElement('canvas'); k.width = k.height = N; return k.getContext('2d', { willReadFrequently: true }); };
   const f = mach(), m = mach(); let saat = 7; const r = () => (saat = saat * 16807 % 2147483647) / 2147483647;
   f.fillStyle = '#ececec'; f.fillRect(0, 0, N, N); m.fillStyle = '#000'; m.fillRect(0, 0, N, N);
-  for (let i = 0; i < 9000; i++) { f.fillStyle = r() < .5 ? 'rgba(255,255,255,.10)' : 'rgba(0,0,0,.05)'; f.fillRect(r() * N, r() * N, 2 + r() * 5, 2 + r() * 3); }
+  for (let i = 0; i < 9000; i++) { f.fillStyle = r() < .5 ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.028)'; const k = 1.5 + r() * 2; f.fillRect(r() * N, r() * N, k, k); }
   for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
     const breit = (x + y * 3) % 5 === 0, b = Z * (breit ? .52 : .38), h = Z * .46, x0 = x * Z + (Z - b) / 2, y0 = y * Z + Z * .2;
     f.fillStyle = 'rgba(0,0,0,.16)'; f.fillRect(x0 - 5, y0 - 6, b + 10, h + 10);

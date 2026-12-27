@@ -151,7 +151,7 @@ export class Welt {
     }
     if (naechste && this.laedt < 6) {
       const k = naechste.k, e = { k, zellen: new Set(), adr: [], gruppe: null }; this.offen.set(k, e); this.laedt++;
-      fetch(`./welt/k_${k}.json`).then((r) => r.json()).then((j) => { if (j.H) this.hoehenEin(k, j.H); j.H = null; e.j = j; this.reihe.push(e); }, () => this.offen.delete(k)).finally(() => this.laedt--);
+      const bild = this.bildFuer(...k.split('_').map(Number)).catch(() => 0); /* Bodenbild zuerst, damit feines Gelände und Bild zusammen erscheinen */ fetch(`./welt/k_${k}.json`).then((r) => r.json()).then(async (j) => { await bild; if (this.offen.get(k) !== e) return; if (j.H) this.hoehenEin(k, j.H); j.H = null; e.j = j; this.reihe.push(e); }, () => this.offen.delete(k)).finally(() => this.laedt--);
     }
     if (!this.arbeit && this.reihe.length) {
       const weg = (e) => { const [a, b] = e.k.split('_').map(Number); return this.boden[b * this.d.nx + a].q; }; this.reihe = this.reihe.filter((e) => this.offen.get(e.k) === e).sort((a, b) => weg(a) - weg(b));
@@ -168,8 +168,15 @@ export class Welt {
     this.offen.delete(k); if (e.lampen?.length) this.lampenStand++;
   }
 
-  band(bau, k, b, f, rueck, decks, wasser) { // Band, das dem Gelände folgt; Wasser liegt quer waagerecht
-    const p = [], n = k.length / 2; let hn = [];
+  /** Gehweg unter der Fahrbahn; wo er nicht weitergeht, läuft er im Bogen aus. ende: Anfang links, rechts, Ende links, rechts */
+  gehsteig(bau, k, b, ende) {
+    const W = 1.7, n = k.length / 2; if (!ende) return this.band(bau, k, b + 2 * W, F.gehweg, false); const L = [0]; for (let i = 1; i < n; i++) L.push(L[i - 1] + Math.hypot(k[i * 2] - k[i * 2 - 2], k[i * 2 + 1] - k[i * 2 - 1])); const l = L[n - 1], S = new Set(L);
+    if (ende & 3) for (const d of [.12, .4, .85, 1.7]) if (d < l) S.add(d); if (ende & 12) for (const d of [.12, .4, .85, 1.7]) if (d < l) S.add(l - d);
+    const s = [...S].sort((a, c) => a - c).filter((v, i, a) => !i || v - a[i - 1] > .03), aus = []; for (const v of s) { let i = 0; while (i < n - 2 && L[i + 1] < v) i++; const t = (v - L[i]) / (L[i + 1] - L[i] || 1); aus.push(k[i * 2] + (k[i * 2 + 2] - k[i * 2]) * t, k[i * 2 + 1] + (k[i * 2 + 3] - k[i * 2 + 1]) * t); }
+    const bogen = (d) => (d >= W ? 1 : Math.sqrt(1 - (1 - Math.max(0, d) / W) ** 2)), breit = (v, q) => b / 2 + W * Math.min(ende & (1 << q) ? bogen(v) : 1, ende & (4 << q) ? bogen(l - v) : 1); this.band(bau, aus, b + 2 * W, F.gehweg, false, undefined, false, (v) => [breit(v, 0), breit(v, 1)]);
+  }
+  band(bau, k, b, f, rueck, decks, wasser, seiten) { // Band, das dem Gelände folgt; Wasser liegt quer waagerecht
+    const p = [], n = k.length / 2; let hn = [], weg = 0;
     for (let i = 0; i < n - 1; i++) {
       const ax = k[i * 2], az = k[i * 2 + 1], bx = k[i * 2 + 2], bz = k[i * 2 + 3], l = Math.hypot(bx - ax, bz - az), t = Math.max(1, Math.ceil(l / (wasser ? 1.5 : b > 1 ? 3 : 4)));
       for (let s = 0; s < t; s++) { p.push([ax + (bx - ax) * s / t, az + (bz - az) * s / t]); if (decks) hn.push(decks[i] + (decks[i + 1] - decks[i]) * s / t); }
@@ -179,8 +186,8 @@ export class Welt {
     for (let i = 0; i < p.length; i++) {
       const a = p[Math.max(i - 1, 0)], q = p[i], c = p[Math.min(i + 1, p.length - 1)]; let x1 = q[0] - a[0], z1 = q[1] - a[1], x2 = c[0] - q[0], z2 = c[1] - q[1]; const l1 = Math.hypot(x1, z1), l2 = Math.hypot(x2, z2);
       if (l1) { x1 /= l1; z1 /= l1; } if (l2) { x2 /= l2; z2 /= l2; } let x = x1 + x2, z = z1 + z2; const l = Math.hypot(x, z) || 1; x /= l; z /= l;
-      const g = b / 2 / Math.max(.6, l1 && l2 ? x * x1 + z * z1 : 1), r = [];
-      for (let s = 0; s <= m; s++) { const o = (s / m * 2 - 1) * g, X = q[0] - z * o, Z = q[1] + x * o; r.push([X, decks ? Math.max(hn[i], this.hoehe(X, Z)) : this.hoehe(X, Z) + .03, Z]); }
+      weg += l1; const g = b / 2 / Math.max(.6, l1 && l2 ? x * x1 + z * z1 : 1), r = [], [ga, gb] = seiten?.(weg).map((v) => v * g / (b / 2)) ?? [g, g];
+      for (let s = 0; s <= m; s++) { const o = -ga + (ga + gb) * s / m, X = q[0] - z * o, Z = q[1] + x * o; r.push([X, decks ? Math.max(hn[i], this.hoehe(X, Z)) : this.hoehe(X, Z) + .03, Z]); }
       if (wasser) { const h = Math.max(...r.map((v) => v[1])); for (const v of r) v[1] = h; } reihen.push(r);
     }
     const N = reihen.map((r, i) => { const a = reihen[Math.max(0, i - 1)], c = reihen[Math.min(reihen.length - 1, i + 1)], h = m >> 1, u = [c[h][0] - a[h][0], c[h][1] - a[h][1], c[h][2] - a[h][2]], q = [r[m][0] - r[0][0], r[m][1] - r[0][1], r[m][2] - r[0][2]]; let n = [u[1] * q[2] - u[2] * q[1], u[2] * q[0] - u[0] * q[2], u[0] * q[1] - u[1] * q[0]]; const l = Math.hypot(...n) || 1; n = n.map((v) => v / l * (n[1] < 0 ? -1 : 1)); return n[1] > .2 ? n : [0, 1, 0]; }); // eine Normale je Querreihe, sonst sieht man jedes Dreieck
@@ -203,12 +210,12 @@ export class Welt {
     const [ka, kb] = e.k.split('_').map(Number), x0 = ka * this.d.kachel - this.d.hx, z0 = kb * this.d.kachel - this.d.hz;
     for (const h of j.h ?? []) {
       if (++takt % 8 === 0) yield;
-      hausEcht(h, x0, z0, { wand, dach, glatt, nummer }, (ax, az, bx, bz, oben) => this.eintragen({ ax, az, bx, bz, oben }, e, 2), (x, z) => this.hoehe(x, z));
+      hausEcht(h, x0, z0, { wand, dach, glatt, nummer }, (ax, az, bx, bz, oben) => this.eintragen({ ax, az, bx, bz, oben }, e, 2), (x, z) => this.hoehe(x, z), (x, z, unten, oben) => this.eintragen({ planke: true, ax: x, az: z, bx: x, bz: z, r: .08, unten, oben }, e));
       h[3].forEach((i, n) => e.plan[n ? 'lineTo' : 'moveTo'](x0 + h[0][i * 3] / 20, z0 + h[0][i * 3 + 1] / 20)); e.plan.closePath(); if (h[7]) { const i = h[3][0] * 3, [s, n] = h[7].split('|'); e.adr.push([x0 + h[0][i] / 20, z0 + h[0][i + 1] / 20, s, n]); }
     }
     // Wege von unten nach oben: Bach, Gehweg, Erde, Asphalt, Striche
     for (const [a, b, k] of j.z) if (a === 'bach') this.band(unter, k, b, F.wasser, true, undefined, true);
-    for (const [, b, , geh, , k] of j.s) if (geh & 1) this.band(unter, k, b + 3.4, F.gehweg, false); // ohne runde Enden, sonst ragt der Gehweg über die Querstraße
+    for (const [, b, , geh, , k] of j.s) if (geh & 1) this.gehsteig(unter, k, b, geh >> 3); // ohne runde Enden, sonst ragt der Gehweg über die Querstraße
     for (const [art, b, belag, ende, , k, decks] of [...j.s].sort((p, q) => (RANG[p[0]] ?? 1) + (p[2] ? 0 : .5) - (RANG[q[0]] ?? 1) - (q[2] ? 0 : .5))) {
       if (++takt % 3 === 0) yield; if (art === 'motorway' || art === 'motorway_link') this.bahnEin(e, art, b, k, decks);
       const f = art === 'construction' ? F.baustelle : [F.asphalt, F.pflaster, F.erde, F.schotter, F.kies, F.gras][belag];
@@ -240,7 +247,7 @@ export class Welt {
     if (e.lampen.length) { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(e.lampen.flatMap(([x, y, z, t, k]) => [x, y + k, z]), 3)); const m = new THREE.Points(q, lampenStoff); m.matrixAutoUpdate = false; m.renderOrder = 2; g.add(m); this.lampenStand++; }
     yield; dazu(wand, S.wandStoff, true); yield; dazu(dach, S.dachStoff, true); yield; dazu(glatt, S.glattStoff, true); dazu(nummer, NUMMER, false); yield; dazu(hoch, S.glattStoff, true); dazu(beton, S.betonStoff, true); dazu(deck, S.deckStoff, true); dazu(erde, S.wegStoff, false, -1.3); dazu(unter, S.wegStoff, false, -1.2); dazu(weg, S.wegStoff, false, -1); dazu(strich, S.wegStoff, false, -.8); // nach dem Gelände, vor allem anderen: so übermalt die Straße keine Reifen und Füße
     yield; yield* this.wald(e, g, j.b); yield;
-    { const t = this.boden[kb * this.d.nx + ka], f = t.nah = this.gelaende(ka, kb, 1, true); t.m.geometry = f; this.bildFuer(ka, kb).then((s) => { if (t.nah === f) t.m.material = s; }); }
+    { const t = this.boden[kb * this.d.nx + ka], f = t.nah = this.gelaende(ka, kb, 1, true); this.bildFuer(ka, kb).then((s) => { if (t.nah === f) { t.m.geometry = f; t.m.material = s; } }, () => {}); } // beides zusammen, sonst klebt kurz das falsche Bild am Gelände
     this.szene.add(g); e.gruppe = g; e.j = null;
   }
   gleis(bau, k, decks) {

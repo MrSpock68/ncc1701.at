@@ -107,11 +107,11 @@ export function haus(d, b, kante) {
 }
 
 /** Echtes Gebäude aus LoD2: alle Wand- und Dachflächen sind vermessen. b = {wand, dach, glatt, nummer} */
-export function hausEcht(d, x0, z0, b, kante, gelaende) {
-  const [e, waende, daecher, grund, y0, klasse, tuer, adr, farben, zufall, d10, nachbarn] = d, durch = d10 || null, z = zufall / 9973, z2 = (z * 97) % 1, P = []; for (let i = 0; i < e.length; i += 3) P.push([x0 + e[i] / 20, y0 + e[i + 2] / 20, z0 + e[i + 1] / 20]);
+export function hausEcht(d, x0, z0, b, kante, gelaende, pfosten) {
+  const [e, waende, daecher, grund, y0, klasse, tuer, adr, farben, zufall, d10, nachbarn] = d, durch = (klasse !== 2 && d10) || null, ohne = klasse === 2 && d10 ? d10 : [], z = zufall / 9973, z2 = (z * 97) % 1, P = []; for (let i = 0; i < e.length; i += 3) P.push([x0 + e[i] / 20, y0 + e[i + 2] / 20, z0 + e[i + 1] / 20]);
   const hoch = P.reduce((m, p) => Math.max(m, p[1]), -1e9), offen = klasse === 2;
   const wand = eigene(farben[0]) ?? (klasse === 1 ? PUTZ : klasse === 5 ? SCHEUNE[Math.floor(z * 3)] : klasse === 3 ? WAND[7] : klasse === 4 ? WAND[4] : WAND[Math.floor(z * WAND.length)]), dach = eigene(farben[1]) ?? DACH[Math.floor(z2 * DACH.length)];
-  const g0 = grund.map((i) => P[i]); for (let i = 0; i < g0.length; i++) { const p = g0[i], q = g0[(i + 1) % g0.length]; if (offen) { if (Math.hypot(q[0] - p[0], q[2] - p[2]) > 1) { const o = Math.min(...daecher.flat().map((n) => P[n]).filter((v) => Math.hypot(v[0] - p[0], v[2] - p[2]) < .15).map((v) => v[1]), hoch); b.glatt.kasten(p[0], y0 - .4, p[2], .14, o - y0 + .35, .14, 0, HOLZ); } } else if (y0 - gelaende(p[0], p[2]) < 2 && !durch?.[1].includes(i)) kante(p[0], p[2], q[0], q[2], hoch); }
+  const g0 = grund.map((i) => P[i]); for (let i = 0; i < g0.length; i++) { const p = g0[i], q = g0[(i + 1) % g0.length]; if (offen) { if (Math.hypot(q[0] - p[0], q[2] - p[2]) > 1 && !ohne.includes(i)) { pfosten?.(p[0], p[2], y0 - 1, hoch); const o = Math.min(...daecher.flat().map((n) => P[n]).filter((v) => Math.hypot(v[0] - p[0], v[2] - p[2]) < .15).map((v) => v[1]), hoch); b.glatt.kasten(p[0], y0 - .4, p[2], .14, o - y0 + .35, .14, 0, HOLZ); } } else if (y0 - gelaende(p[0], p[2]) < 2 && !durch?.[1].includes(i)) kante(p[0], p[2], q[0], q[2], hoch); }
   const lichte = Math.min(3.9, hoch - y0 - .4); if (durch) { const v = g0.map((p) => new THREE.Vector2(p[0], p[2])); for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(v, [])) { const f = (p) => [p[0], y0 + lichte, p[2]]; b.dach.dreieck(f(g0[i]), f(g0[j]), f(g0[k]), PUTZ); } }
   const glattW = wand.map((v) => v * .84); // Fassadenbild ist etwas dunkler als reine Farbe, sonst sieht man Flicken
   if (!offen) waende.forEach((w, nr) => {
