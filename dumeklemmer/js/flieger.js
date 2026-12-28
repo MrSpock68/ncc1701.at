@@ -1,4 +1,4 @@
-// Echte Flugzeuge: Joachims Empfänger → Archiv → öffentliche API. Sie fliegen rund 25 s verzögert, dafür flüssig.
+// Echte Flugzeuge: eigener Empfänger → Archiv → öffentliche API. Sie fliegen rund 25 s verzögert, dafür flüssig.
 import * as THREE from 'three';
 import { Bau, farbe } from './bau.js';
 import { LICHT } from './licht.js';

@@ -20,7 +20,7 @@ class Kante {
 const T1 = {}, T2 = {}, T3 = {};
 
 export class Verkehr {
-  constructor(szene, welt, zeit) { Object.assign(this, { szene, welt, zeit }); this.kacheln = new Map(); this.knoten = new Map(); this.kanten = new Set(); this.autos = []; this.leute = []; this.geparkt = []; this.nah = []; this.an = true; this.grenze = [24, 20]; this.stand = -1; this.x = this.z = 1e9; this.takt = 0; this.sicht = 340; this.hupen = () => {}; this.laut = 0; this.reihen = null; this.t = 0; this.fuelle = 1; /* Regler im Menü */ this.lage = lage(new Date()); this.soll = [0, 0]; this.warte = [0, 0]; this.rechne = 0; this.frisch = true; this.parkSatz = 0; }
+  constructor(szene, welt, zeit) { Object.assign(this, { szene, welt, zeit }); this.kacheln = new Map(); this.knoten = new Map(); this.kanten = new Set(); this.autos = []; this.leute = []; this.geparkt = []; this.nah = []; this.an = true; this.grenze = [24, 20]; this.stand = -1; this.x = this.z = 1e9; this.takt = 0; this.sicht = 340; this.hupen = () => {}; this.laut = 0; this.reihen = null; this.t = 0; this.fuelle = 1; /* Regler im Menü */ this.bahn = null; this.lage = lage(new Date()); this.soll = [0, 0]; this.warte = [0, 0]; this.rechne = 0; this.frisch = true; this.parkSatz = 0; }
   stufe(autos, leute, sicht) { this.grenze = [autos, leute]; /* Zahl der ganz feinen Figuren */ this.fein = leute < 10 ? 3 : leute < 20 ? 6 : 12; this.sicht = sicht; this.x = 1e9; }
   leeren() { this.frisch = true; this.warte = [0, 0]; this.autos.length = this.leute.length = 0; for (const k of this.knoten.values()) k.halter = null; }
   // ---- Netz aus den geladenen Kacheln
@@ -42,13 +42,20 @@ export class Verkehr {
   }
   /** nur wo wirklich ein Auto steht, weichen die anderen aus */
   freieBahn(k) { const h = k.hindAlle, { offen: O, d } = this.welt; if (!h.length) return; k.hind = []; for (let i = 0; i < h.length; i += 3) { const o = k.bei((h[i] + h[i + 1]) / 2, T1), q = (k.b / 2) * h[i + 2]; const X = o.x - o.dz * q, Z = o.z + o.dx * q, g = O.get(Math.floor((X + d.hx) / d.kachel) + '_' + Math.floor((Z + d.hz) / d.kachel))?.parkGitter; if (!g || g.has(Math.round(X / 2) + '_' + Math.round(Z / 2))) k.hind.push(h[i], h[i + 1], h[i + 2]); } }
+  /** Meldung für die Fahrbahn, auf der die Figur gerade ist */
+  aufBahn(sp) { const { x, y, z } = sp.p; for (const k of this.kanten) if (k.meldung && hypot(k.mx - x, k.mz - z) < k.l / 2 + 12) { const o = k.bei(k.lot(x, z, 0) || k.l / 2, T1); for (let s = 0; s <= k.l; s += 6) { k.bei(s, o); if (hypot(o.x - x, o.z - z) < 7 && abs(this.welt.grund(o.x, o.z, y + 1.5) - y) < 2) return k.meldung; } } return null; }
+  /** Staus und Baustellen auf die Fahrbahnen legen */
+  bahnlage(x, z) {
+    const B = this.bahn; if (!B) return; const orte = []; for (const k of this.kanten) { if (k.art !== 4 || k.b < 9) continue; if (k.lageStand !== B.stand) { k.lageStand = B.stand; const o = k.bei(k.l / 2, T1), r = k.ein || 1; k.meldung = B.fuer(o.x, o.z, o.dx * r, o.dz * r); }
+      if (k.meldung?.art === 'bau' && hypot(k.mx - x, k.mz - z) < 520 + k.l / 2) for (let s = 7; s < k.l; s += 15) { const o = k.bei(s, T1), r = k.ein || 1, q = (k.b / 2 - .35) * r, X = o.x - o.dz * q, Z = o.z + o.dx * q; if (hypot(X - x, Z - z) < 480) orte.push([X, this.welt.grund(X, Z, 1e3), Z, atan2(o.dx * r, o.dz * r)]); } } B.baken(orte, this.t);
+  }
   /** Wie viele Autos und Leute gehören gerade in diese Gegend? */
   bedarf(x, z) {
-    const L = this.lage, jetzt = new Map(), auf = (o) => { let v = jetzt.get(o); if (v === undefined) jetzt.set(o, v = offen(o[4], L.wochentag, L.minute) ? o[3] * (o[2] === 1 ? L.lokal : L.laden) : 0); return v; }; let a = 0, l = 0;
+    const L = this.lage, jetzt = new Map(), auf = (o) => { let v = jetzt.get(o); if (v === undefined) jetzt.set(o, v = offen(o[4], L.wochentag, L.minute) ? o[3] * (o[2] === 1 ? L.lokal : L.laden) : 0); return v; }; let a = 0, l = 0, eng = 0;
     for (const k of this.kanten) {
-      const d = hypot(k.mx - x, k.mz - z), km = k.l / 1000; k.sa = k.sl = 0; if (d > 300 + k.l / 2) continue; if (this.erlaubt(k, true)) { const g = k.art === 4 ? L.autos[5] * (k.b > 9 ? 1 : .4) : (k.v >= 45 ? L.autos[4] : L.autos[k.um]) * (k.v < 20 ? .4 : 1); let e = km * g; if (k.art !== 4 && k.orte.length) for (const o of k.orte) e += auf(o) * .1 * k.l / o.wege; a += k.sa = e; }
+      const d = hypot(k.mx - x, k.mz - z), km = k.l / 1000; k.sa = k.sl = 0; if (d > 300 + k.l / 2) continue; if (this.erlaubt(k, true)) { const g = k.art === 4 ? (k.meldung?.art === 'stau' ? 40 + 2600 / (k.meldung.v + 8) : L.autos[5]) * (k.b > 9 ? 1 : .4) : (k.v >= 45 ? L.autos[4] : L.autos[k.um]) * (k.v < 20 ? .4 : 1); let e = km * g; if (k.art !== 4 && k.orte.length) for (const o of k.orte) e += auf(o) * .1 * k.l / o.wege; k.sa = e; if (k.meldung?.art === 'stau') eng += e; else a += e; }
       if (d < 120 + k.l / 2 && k.art !== 4) { let e = km * L.leute[k.um] * (k.art === 2 ? 1.2 : k.art === 3 ? 1 : k.art === 5 ? (k.um === 2 ? .9 : .2) : k.um === 2 ? .35 : .3); for (const o of k.orte) e += auf(o) * .75 * k.l / o.wege * (k.art === 5 ? .4 : 1); l += k.sl = e; }
-    } this.soll = [min(this.grenze[0], a * DICHTE * this.fuelle), min(this.grenze[1], l * DICHTE * this.fuelle)];
+    } this.stauPlatz = min(this.grenze[0] * 1.4, eng); this.platz = this.grenze[0] + this.stauPlatz; /* ein Stau braucht eigene Autos */ this.soll = [min(this.grenze[0], a * DICHTE * this.fuelle) + this.stauPlatz, min(this.grenze[1], l * DICHTE * this.fuelle)];
   }
   erlaubt(k, auto) { return auto ? k.art === 1 || k.art === 2 || k.art === 4 : k.art !== 4; }
   /** nächste Kante hinter dem Ende von k in Richtung r */
@@ -61,11 +68,11 @@ export class Verkehr {
   voraus(a, d, q, o) { let k = a.k, r = a.r, s = a.s + d; if (s > k.l && a.n) { s -= k.l; [k, r] = a.n; s = min(s, k.l); q = a.nq ?? q; } k.bei(r > 0 ? s : k.l - s, o); o.dx *= r; o.dz *= r; o.x += -o.dz * q; o.z += o.dx * q; return o; }
   // ---- Nachschub
   neu(auto, sp, kamera, ziel) {
-    const { x, z } = sp.p, R = auto ? 300 : 120, l = []; let summe = 0; for (const k of this.kanten) { if (!this.erlaubt(k, auto) || k.l < (auto ? 12 : 4)) continue; const d = hypot(k.mx - x, k.mz - z); if (d > R + k.l / 2) continue; const g = auto ? k.sa : k.sl; if (g <= 0) continue; l.push([k, g]); summe += g; } if (!l.length) return;
-    let w = W() * summe, k = l[0][0]; for (const e of l) if ((w -= e[1]) <= 0) { k = e[0]; break; } const r = auto && k.ein ? k.ein : W() < .5 ? 1 : -1, s = W() * k.l, o = k.bei(r > 0 ? s : k.l - s, T1), d = hypot(o.x - x, o.z - z); if (d > R || d < (auto ? 45 : 18)) return;
-    kamera.getWorldDirection(P); const vorn = ((o.x - x) * P.x + (o.z - z) * P.z) / d > .45; if (!ziel && vorn && d < (auto ? 170 : 70)) return; const liste = auto ? this.autos : this.leute; if (liste.some((a) => hypot(a.x - o.x, a.z - o.z) < (auto ? 16 : 4))) return;
+    const { x, z } = sp.p, R = auto ? 300 : 120, l = [], stauda = auto ? this.autos.filter((a) => a.k.meldung?.art === 'stau').length : 0, voll = stauda >= (this.stauPlatz ?? 0), sonst = !voll && this.autos.length - stauda >= this.soll[0] - this.stauPlatz; let summe = 0; for (const k of this.kanten) { if (!this.erlaubt(k, auto) || k.l < (auto ? 12 : 4)) continue; const d = hypot(k.mx - x, k.mz - z); if (d > R + k.l / 2) continue; const g = auto ? k.sa : k.sl; if (g <= 0 || (auto && this.stauPlatz && (k.meldung?.art === 'stau' ? voll : sonst))) continue; l.push([k, g]); summe += g; } if (!l.length) return;
+    let w = W() * summe, k = l[0][0]; for (const e of l) if ((w -= e[1]) <= 0) { k = e[0]; break; } const r = auto && k.ein ? k.ein : W() < .5 ? 1 : -1, s = W() * k.l, o = k.bei(r > 0 ? s : k.l - s, T1), d = hypot(o.x - x, o.z - z); if (d > R || d < (auto ? (ziel && k.meldung?.art === 'stau' ? 14 : 45) : 18)) return;
+    kamera.getWorldDirection(P); const vorn = ((o.x - x) * P.x + (o.z - z) * P.z) / d > .45; if (!ziel && vorn && d < (auto ? 170 : 70)) return; const spur = k.art === 4 ? wahl(k.meldung?.art === 'stau' ? [-3.75, 0, 3.75] : [-3.75, 0, 3.75, 3.75, 3.75]) : 0, liste = auto ? this.autos : this.leute; if (liste.some((a) => hypot(a.x - o.x, a.z - o.z) < (auto ? (k.meldung?.art === 'stau' ? (abs((a.spur ?? 9) - spur) < 1 ? 9 : 3) : 16) : 4))) return;
     const a = { k, r, s, x: o.x, z: o.z, r0: 0, w: atan2(o.dx * r, o.dz * r), v: 0, off: 0, n: null, y: this.welt.grund(o.x, o.z, 1e3), neig: 0, rad: 0, geduld: 0, eile: zw(.86, 1.04) };
-    if (auto) { a.typ = wahl([0, 0, 1, 1, 1, 2, 2, 3, 3, 4, 5]); a.farbe = LACK[wahl([0, 0, 1, 1, 2, 2, 3, 3, 4, 5, 6, 7, 8, 9])]; a.L = TYPEN[a.typ].L; a.spur = k.art === 4 ? wahl([-3.75, 0, 3.75, 3.75, 3.75]) : 0; a.v = k.v / 3.6 * .6; }
+    if (auto) { a.typ = wahl([0, 0, 1, 1, 1, 2, 2, 3, 3, 4, 5]); a.farbe = LACK[wahl([0, 0, 1, 1, 2, 2, 3, 3, 4, 5, 6, 7, 8, 9])]; a.L = TYPEN[a.typ].L; a.spur = spur; a.v = min(k.v * .6, k.meldung?.art === 'stau' ? k.meldung.v : 999) / 3.6; }
     else { const rad = !k.orte.length ? W() < (k.um === 2 ? this.lage.radGruen : this.lage.rad) && (k.art !== 3 || k.b > 1.7) : W() < this.lage.rad * .5; Object.assign(a, { rad_: rad, seite: W() < .5 ? 1 : -1, tempo: rad ? zw(4, 6) : zw(1.05, 1.6), gr: rad ? 1 : wahl([1, 1, 1.03, .97, .94, .72]) * zw(.98, 1.02), jacke: wahl(JACKEN), hose: wahl(HOSEN).toArray(), haar: wahl(HAARE).toArray(), dinge: [rad && W() < .7 ? 4 : this.sommer ? wahl([1, 1, 2]) : wahl([1, 1, 2, 2, 3]), W() < .22 ? 1 : 0, wahl([0, 0, 0, .04, .1, .1, .3, .6, .85]), W() < .25 ? 2 : 0], breit: zw(.93, 1.09), schaut: 0, farbe: wahl(RAEDER), ph: W() * 6, pause: 0, lenk: 0 }); a.v = a.tempo; }
     a.n = this.weiter(a, auto); a.off = auto ? this.spur(a) : this.gehspur(a); a.x += -o.dz * r * a.off; a.z += o.dx * r * a.off; if (this.welt.hoehe(a.x, a.z) < a.y - 40) return; a.y = this.hoehe(a, 1e3); liste.push(a); if (!auto && !a.rad_ && a.gr > .9 && W() < (k.um === 2 ? .42 : this.lage.abend && k.orte.length ? .45 : .2)) this.begleiter(a, k); return a;
   }
@@ -80,7 +87,7 @@ export class Verkehr {
   rot(k, r) { const l = r > 0 ? k.lb : k.la; if (l < 0) return false; const fuss = l >= 100, p = (this.zeit.value + (fuss ? l - 100 : l)) % 40, g = fuss ? 22 : 14; return p > g; }
   // ---- Fahren
   fahren(a, dt, sp) {
-    const k = a.k, rest = k.l - a.s, vmax = min(a.typ === 4 ? 27 : 99, k.v / 3.6) * a.eile; let soll = vmax, warum = '';
+    const k = a.k, rest = k.l - a.s, stau = k.meldung?.art === 'stau', welle = stau ? k.meldung.v * max(.12, 1 + .9 * sin(this.t * .14 + (a.x + a.z) * .018)) : k.meldung ? 80 : 999, vmax = min(a.typ === 4 ? 27 : 99, min(k.v, welle) / 3.6) * a.eile; let soll = vmax, warum = '';
     const halt = (d, name) => { const v = d < .4 ? 0 : Math.sqrt(2 * 2.4 * max(0, d - .4)); if (v < soll) { soll = v; warum = name; return true; } return false; };
     // Kurven und Abbiegen: vorher langsamer
     { const o = this.voraus(a, 0, 0, T1), u = o.dx, w = o.dz; for (const d of [6 + a.v * .5, 11 + a.v * 1.2]) { const q = this.voraus(a, d, 0, T2), c = abs(dreh(atan2(q.dx, q.dz) - atan2(u, w))); if (c > .16) soll = min(soll, max(3.4, 15 / (1 + c * 4.2))); } }
@@ -90,9 +97,9 @@ export class Verkehr {
     const S = sin(a.w), C = cos(a.w), pruef = (x, z, y, l, breit, v, name) => { const dx = x - a.x, dz = z - a.z, f = dx * S + dz * C; if (f < .5 || f > 9 + a.v * 2.2 + l) return; if (abs(y - a.y) > 3) return; const bieg = this.voraus(a, f, a.off, T3), q = min(abs(dx * C - dz * S), hypot(bieg.x - x, bieg.z - z)); if (q > breit) return; const d = f - a.L / 2 - l; if (name === 'spieler') a.spieler = true; const h = d - 2.2 + v * v / 5; return halt(max(0, h), name); };
     a.spieler = false; let vorn = null; for (const b of this.autos) if (b !== a && abs(b.x - a.x) < 70 && abs(b.z - a.z) < 70) { const gleich = cos(b.w - a.w); if (gleich < -.5) { if (a.eng && b.k === k && hypot(b.x - a.x, b.z - a.z) < 26 && a.off < .45 && !b.wartet) { a.wartet = true; halt(3.5, 'eng'); } continue; } if (pruef(b.x, b.z, b.y, b.L / 2, 1.75, gleich > .3 ? b.v * gleich : 0, 'auto')) vorn = b; } if (warum !== 'eng') a.wartet = false;
     for (const b of this.leute) pruef(b.x, b.z, b.y, .4, b.rad_ ? 1.45 : 1.25, b.rad_ && cos(b.w - a.w) > .5 ? b.v : 0, 'leute'); pruef(sp.p.x, sp.p.z, sp.p.y, sp.art === 'auto' ? 2 : .5, sp.art === 'auto' ? 1.95 : 1.35, cos(sp.richtung - a.w) > .6 ? max(0, sp.tempo) : 0, 'spieler'); for (const t of ['rad', 'moped', 'auto']) { const p = sp.steht[t]; if (p) pruef(p.x, p.z, p.y, t === 'auto' ? 1.9 : .8, t === 'auto' ? 1.8 : 1.1, 0, 'hindernis'); }
-    a.steht = warum === 'ampel' || (warum === 'auto' && !!vorn?.steht); // wer in der Schlange vor der Ampel steht, wartet geduldig
+    a.steht = stau || warum === 'ampel' || (warum === 'auto' && !!vorn?.steht); // wer in der Schlange vor der Ampel steht, wartet geduldig
     a.geduld = a.v < .3 && soll < .5 && !a.steht ? a.geduld + dt : max(0, a.geduld - dt * 2); if (a.spieler && a.geduld > 4) { a.geduld = -6; this.hupen(hypot(sp.p.x - a.x, sp.p.z - a.z)); } if (warum !== 'spieler' && a.geduld > 7) { soll = max(soll, 2.2); if (a.geduld > 16) a.fort = true; a.um = 2.2; } a.um = max(0, (a.um ?? 0) - dt);
-    const dv = klemme((soll - a.v) * 1.6, -6.5, a.v < 6 ? 2.4 : 1.5); a.v = max(0, a.v + dv * dt); a.bremst = dv < -.9 || a.v < .2 ? 1 : 0; a.warum = warum;
+    const dv = klemme((soll - a.v) * 1.6, -6.5, a.v < 6 ? 2.4 : 1.5); a.v = max(0, a.v + dv * dt); a.bremst = dv < (stau ? -.12 : -.9) || a.v < (stau ? 1.4 : .2) ? 1 : 0; a.warum = warum;
     // Lenken: einem Punkt auf der eigenen Spur nachfahren
     const spur = this.spur(a) - (a.um > 0 && !k.ein ? 1.7 : 0); a.off += klemme(spur - a.off, -dt * 1.3, dt * 1.1); a.nq = a.n ? (a.n[0].art === 4 ? (a.n[0].b > 9 ? 3.75 : 0) : a.n[0].ein ? 0 : min(a.n[0].b / 2 - 1.05, 1.75)) : a.off; const o = this.voraus(a, 3.6 + a.v * .42, a.off, T1), w = dreh(atan2(o.x - a.x, o.z - a.z) - a.w), g = a.v / 4.6 * dt; a.w = dreh(a.w + klemme(w * min(1, a.v * dt * .55), -g, g)); a.x += sin(a.w) * a.v * dt; a.z += cos(a.w) * a.v * dt; a.rad += a.v * dt / .315; a.lenk = w;
     this.folgen(a, true);
@@ -119,14 +126,14 @@ export class Verkehr {
     if ((this.takt -= dt) < 0) { this.takt = .4; this.netz(); const st = this.welt.heckenStand; if (st !== this.stand) { this.stand = st; this.x = 1e9; } }
     if ((this.rechne -= dt) < 0) {
       this.rechne = 2; const d = new Date(), st = { morgen: 8, tag: 14, abend: 18.5, nacht: 23 }[art]; if (st) d.setHours(st, st % 1 * 60); this.lage = lage(d, { wetter, grad, tag, dunkel: nacht }); { const w = inWorten(d, this.lage); if (w !== this.worte) { this.worte = w; this.neueWorte?.(); } } if (this.lebenStand !== this.welt.leben) for (const k of this.kanten) { k.orte = []; this.orteAn(k); }
-      if (this.artAlt !== art) { this.artAlt = art; this.parkSatz++; for (const e of this.welt.offen.values()) this.parken(e); for (const k of this.kanten) this.freieBahn(k); this.x = 1e9; } this.bedarf(x, z);
+      if (this.artAlt !== art) { this.artAlt = art; this.parkSatz++; for (const e of this.welt.offen.values()) this.parken(e); for (const k of this.kanten) this.freieBahn(k); this.x = 1e9; } this.bahnlage(x, z); this.bedarf(x, z);
     }
     if (hypot(x - (this.warX ?? x), z - (this.warZ ?? z)) > 150) this.leeren(); this.warX = x; this.warZ = z;
     if (this.an) {
       const voll = this.frisch && this.kanten.size && this.welt.bereit(x, z, 160) >= 1; if (voll) { this.frisch = false; this.bedarf(x, z); }
       for (const [l, auto, n, tau, R] of [[this.autos, true, 0, 48, 300], [this.leute, false, 1, 95, 120]]) { // Ankünfte sind Zufall: mal kommen drei auf einmal, mal minutenlang niemand
         const S = this.soll[n]; if (voll) { let z_ = 0, p = Math.exp(-S), f = W(); while (f > p && z_ < 60) { f -= p; z_++; p *= S / z_; } this.warte[n] = z_; for (let i = 0; i < 260 && this.warte[n] > 0; i++) if (this.neu(auto, sp, kamera, true)) this.warte[n]--; this.warte[n] = 0; }
-        else if (dt) { const eile = S > 4 ? 1 + 3 * klemme(1.1 - l.length / S) : 1; /* wo viel los ist, rücken Lücken schneller nach */ if (W() < S * dt * (eile / tau + abs(sp.tempo) / R / 1.6)) this.warte[n] = min(3, this.warte[n] + 1); if (this.warte[n] > 0 && l.length < this.grenze[n] * 1.15 && this.neu(auto, sp, kamera)) this.warte[n]--; }
+        else if (dt) { const eile = S > 4 ? 1 + 3 * klemme(1.1 - l.length / S) : 1; /* wo viel los ist, rücken Lücken schneller nach */ if (W() < S * dt * (eile / tau + abs(sp.tempo) / R / 1.6)) this.warte[n] = min(3, this.warte[n] + 1); if (this.warte[n] > 0 && l.length < (auto ? this.platz : this.grenze[n]) * 1.15 && this.neu(auto, sp, kamera)) this.warte[n]--; }
       }
       for (const a of this.autos) this.fahren(a, dt, sp); for (const a of this.leute) this.gehen(a, dt, sp, regen > .1); const weit = (a, R) => hypot(a.x - x, a.z - z) > R || a.k.weg; for (const [l, R, n] of [[this.autos, 390, 45], [this.leute, 165, 25]]) for (let i2 = l.length - 1; i2 >= 0; i2--) { const a = l[i2]; if (weit(a, R) || (a.fort && hypot(a.x - x, a.z - z) > n)) l.splice(i2, 1); else if (a.fort) { a.fort = false; a.r = -a.r; if (a.k.ein && this.autos === l) a.r = -a.r; a.s = max(0, a.k.l - a.s); a.n = this.weiter(a, l === this.autos); } } }
     if (hypot(x - this.x, z - this.z) > 9) this.parkplaetze(x, z); this.zeichne(nacht, regen > .1, x, z);
