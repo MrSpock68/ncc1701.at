@@ -6,7 +6,7 @@ const F = (f) => new THREE.Color(f), zufall = (a = 1, b = 0) => b + Math.random(
 const wende = (a, b, s) => { const d = ((b - a + Math.PI) % 6.2832 + 6.2832) % 6.2832 - Math.PI; return a + klemme(d, -s, s); };
 
 /** Baukasten. Vorn ist +z. teil = [Art, a, b, c]: 0 Rumpf, 1 Flügel (Seite, Spannweite, Tiefe), 2 Bein (Takt, Hüfte y, Hüfte z), 3 Hals und Kopf (Gewicht) */
-class Form {
+export class Form {
   constructor() { this.p = []; this.f = []; this.t = []; this.i = []; }
   punkt(x, y, z, f, t) { this.p.push(x, y, z); this.f.push(f.r, f.g, f.b); this.t.push(...t); return this.p.length / 3 - 1; }
   /** Schlauch aus Ringen [z, y, halbe Breite, halbe Höhe, Farbe oben, Farbe unten?, Halsgewicht?] */

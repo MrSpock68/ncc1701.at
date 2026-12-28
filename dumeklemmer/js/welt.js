@@ -21,10 +21,10 @@ export class Welt {
   async laden(fortschritt) {
     document.fonts?.load?.('700 40px DINish').catch(() => {}); const d = this.d = await (await fetch('./welt/welt.json')).json(); fortschritt(.5);
     // Grobe Höhen für die ganze Stadt, die feinen kommen mit den Kacheln
-    const roh = atob(d.hoehen), H = this.H = new Float32Array(d.gx * d.gz), G = d.grob, cx = (d.gx - 1) / G + 1, w = (i, j) => { const q = (j * cx + i) * 2; return (roh.charCodeAt(q) | roh.charCodeAt(q + 1) << 8) / 100; }; d.hoehen = null;
+    const roh = atob(d.hoehen), H = this.H = new Float32Array(d.gx * d.gz), _ = this.istFein = new Uint8Array(d.gx * d.gz), G = d.grob, cx = (d.gx - 1) / G + 1, w = (i, j) => { const q = (j * cx + i) * 2; return (roh.charCodeAt(q) | roh.charCodeAt(q + 1) << 8) / 100; }; d.hoehen = null;
     for (let j = 0; j < d.gz; j++) { const b = Math.min(j / G | 0, (d.gz - 1) / G - 1), t = j / G - b; for (let i = 0; i < cx - 1; i++) { const l = w(i, b) * (1 - t) + w(i, b + 1) * t, k = w(i + 1, b) * (1 - t) + w(i + 1, b + 1) * t; for (let u = 0; u < G; u++) H[j * d.gx + i * G + u] = l + (k - l) * u / G; if (i === cx - 2) H[j * d.gx + d.gx - 1] = k; } }
     const lade = new THREE.TextureLoader(), bild = await lade.loadAsync('./welt/boden.jpg'); bild.colorSpace = THREE.SRGBColorSpace; bild.anisotropy = 4; bild.flipY = false; this.bild = bild.image; fortschritt(.7);
-    this.stadt = new Set(d.kacheln); this.bilder = new Map(d.bilder.map((k) => [k, null])); this.lade = lade;
+    this.fein = new Map(); this.stadt = new Set(d.kacheln); this.bilder = new Map(d.bilder.map((k) => [k, null])); this.lade = lade;
     const stoff = this.fernStoff = S.bodenStoff(bild), je = this.je = d.kachel / d.raster, n1 = je + 1, voll = n1 * n1, rand = this.rand = []; for (let i = 0; i < je; i++) rand.push(i); for (let i = 0; i < je; i++) rand.push(i * n1 + je); for (let i = je; i > 0; i--) rand.push(je * n1 + i); for (let i = je; i > 0; i--) rand.push(i * n1);
     // Drei Feinheiten; eine Schürze am Rand verdeckt Fugen zwischen ihnen. Fern bekommt eigene, kleine Netze.
     this.feinheit = [1, 2].map((s) => this.netzIndex(je, s)); this.boden = [];
@@ -59,10 +59,18 @@ export class Welt {
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(no, 3)); g.setAttribute('uv', new THREE.BufferAttribute(u, 2)); g.setIndex(s === 1 ? this.feinheit[1] : (this.fernIndex ??= this.netzIndex(je, 1))); return g;
   }
+  /** Gelände einer Kachel mit feinen Feldern: das grobe Netz spart sie aus, dafür stehen dort 8 x 8 kleine */
+  feinesGelaende(ka, kb, felder) {
+    const g = this.gelaende(ka, kb, 1, true), { d, je } = this, n1 = je + 1, weg = new Set(felder.map(([i, j]) => j * n1 + i)), ix = [], alt = this.feinheit[0].array, P = Array.from(g.attributes.position.array), U = Array.from(g.attributes.uv.array), N = Array.from(g.attributes.normal.array), D = .25, s = d.raster / 8;
+    for (let k = 0; k < alt.length; k += 6) if (k >= je * je * 6 || !weg.has(alt[k])) for (let q = 0; q < 6; q++) ix.push(alt[k + q]);
+    for (const [i, j, h] of felder) { const o = P.length / 3, q = j * n1 + i, x0 = P[q * 3], z0 = P[q * 3 + 2], u0 = U[q * 2], v0 = U[q * 2 + 1], du = U[(q + 1) * 2] - u0, dv = U[(q + n1) * 2 + 1] - v0; h.forEach((y, n) => { const a = n % 9, b = n / 9 | 0, x = x0 + a * s, z = z0 + b * s, nx = this.hoehe(x - D, z) - this.hoehe(x + D, z), nz = this.hoehe(x, z - D) - this.hoehe(x, z + D), l = Math.hypot(nx, nz, 2 * D); P.push(x, y / 100, z); N.push(nx / l, 2 * D / l, nz / l); U.push(u0 + du * a / 8, v0 + dv * b / 8); if (a < 8 && b < 8) ix.push(o + n, o + n + 9, o + n + 1, o + n + 1, o + n + 9, o + n + 10); }); }
+    const e = new THREE.BufferGeometry(); e.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); e.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); e.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); e.setIndex(ix); e.userData.fein = true; g.dispose(); return e;
+  }
   /** feine Höhen einer Kachel einsetzen (Format siehe packen() im Konverter) */
-  hoehenEin(k, t) {
+  hoehenEin(k, t, f) {
     const [a, b] = k.split('_').map(Number), { d, H, je } = this, r = atob(t); let q = 0, erst = 0;
     for (let j = 0; j <= je; j++) { let v = erst; for (let i = 0; i <= je; i++) { const c = r.charCodeAt(q++); if (c) v += c - 128; else { v = r.charCodeAt(q) | r.charCodeAt(q + 1) << 8; q += 2; } if (!i) erst = v; H[(b * je + j) * d.gx + a * je + i] = v / 20; } }
+    for (const [i, j, h] of f ?? []) { const n = (b * je + j) * d.gx + a * je + i; this.fein.set(n, Float32Array.from(h, (v) => v / 100)); this.istFein[n] = 1; }
   }
   inStadt(x, z) { const { d } = this; return this.stadt.has(Math.floor((x + d.hx) / d.kachel) + '_' + Math.floor((z + d.hz) / d.kachel)); }
   nachbarn(k) { const [a, b] = k.split('_').map(Number), l = []; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) if (i || j) { const n = (a + i) + '_' + (b + j); if (this.stadt.has(n)) l.push(n); } return l; }
@@ -73,8 +81,10 @@ export class Welt {
     const m = new THREE.Mesh(g, stoff); m.receiveShadow = true; m.matrixAutoUpdate = false; m.renderOrder = -2; this.szene.add(m); return m;
   }
 
+  /** Höhe in einem feinen Feld (8 x 8 Teile, Stufen an der Stadtmauer) */
+  feinHoehe(f, a, b) { const u = Math.min(a * 8, 7.999), v = Math.min(b * 8, 7.999), i = u | 0, j = v | 0, p = u - i, q = v - j, k = j * 9 + i; return p + q <= 1 ? f[k] + (f[k + 1] - f[k]) * p + (f[k + 9] - f[k]) * q : f[k + 10] + (f[k + 9] - f[k + 10]) * (1 - p) + (f[k + 1] - f[k + 10]) * (1 - q); }
   hoehe(x, z) {
-    const { d, H } = this, u = Math.min(Math.max((x + d.hx) / d.raster, 0), d.gx - 1.001), v = Math.min(Math.max((z + d.hz) / d.raster, 0), d.gz - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, q = j * d.gx + i;
+    const { d, H } = this, u = Math.min(Math.max((x + d.hx) / d.raster, 0), d.gx - 1.001), v = Math.min(Math.max((z + d.hz) / d.raster, 0), d.gz - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, q = j * d.gx + i; if (this.istFein[q]) return this.feinHoehe(this.fein.get(q), a, b);
     return a + b <= 1 ? H[q] + (H[q + 1] - H[q]) * a + (H[q + d.gx] - H[q]) * b : H[q + d.gx + 1] + (H[q + d.gx] - H[q + d.gx + 1]) * (1 - a) + (H[q + 1] - H[q + d.gx + 1]) * (1 - b);
   }
   /** Boden unter den Füßen: Gelände oder Brücke, die nicht höher als eine Stufe über y liegt */
@@ -148,11 +158,11 @@ export class Welt {
       const q = b.q = Math.hypot(b.x - x, b.z - z), e = this.offen.get(b.k); b.m.visible = q < this.weite + 900;
       if (!e) { if (q < this.weite + 740 && this.stadt.has(b.k) && (!naechste || q < naechste.q)) naechste = b; }
       else if (q > this.weite + 1300 && (e.gruppe || !e.arbeit)) this.raus(b.k, e);
-      if (b.nah && b.m.geometry === b.nah) { const f = this.feinheit[Math.max(Math.abs(b.x - x), Math.abs(b.z - z)) < 706 ? 0 : 1]; if (b.nah.index !== f) b.nah.setIndex(f); }
+      if (b.nah && b.m.geometry === b.nah) { const f = this.feinheit[Math.max(Math.abs(b.x - x), Math.abs(b.z - z)) < 706 ? 0 : 1]; if (!b.nah.userData.fein && b.nah.index !== f) b.nah.setIndex(f); }
     }
     if (naechste && this.laedt < 6) {
       const k = naechste.k, e = { k, zellen: new Set(), adr: [], gruppe: null }; this.offen.set(k, e); this.laedt++;
-      const bild = this.bildFuer(...k.split('_').map(Number)).catch(() => 0); /* Bodenbild zuerst, damit feines Gelände und Bild zusammen erscheinen */ fetch(`./welt/k_${k}.json`).then((r) => r.json()).then(async (j) => { await bild; if (this.offen.get(k) !== e) return; if (j.H) this.hoehenEin(k, j.H); j.H = null; e.j = j; this.reihe.push(e); }, () => this.offen.delete(k)).finally(() => this.laedt--);
+      const bild = this.bildFuer(...k.split('_').map(Number)).catch(() => 0); /* Bodenbild zuerst, damit feines Gelände und Bild zusammen erscheinen */ fetch(`./welt/k_${k}.json`).then((r) => r.json()).then(async (j) => { await bild; if (this.offen.get(k) !== e) return; if (j.H) this.hoehenEin(k, j.H, j.f); j.H = null; e.j = j; this.reihe.push(e); }, () => this.offen.delete(k)).finally(() => this.laedt--);
     }
     if (!this.arbeit && this.reihe.length) {
       const weg = (e) => { const [a, b] = e.k.split('_').map(Number); return this.boden[b * this.d.nx + a].q; }; this.reihe = this.reihe.filter((e) => this.offen.get(e.k) === e).sort((a, b) => weg(a) - weg(b));
@@ -207,7 +217,7 @@ export class Welt {
   *bauen(e, j) { // gibt zwischendurch die Kontrolle ab, damit das Bild flüssig bleibt
     let takt = 0; const g = new THREE.Group(), wand = new Bau(true), dach = new Bau(), glatt = new Bau(), nummer = new Bau(true), unter = new Bau(), weg = new Bau(), erde = new Bau(), strich = new Bau(), beton = new Bau(), hoch = new Bau(), deck = new Bau();
     const dazu = (b, stoff, schatten, ordnung = 0) => { const q = b.geometrie(); if (!q) return; const m = new THREE.Mesh(q, stoff); m.castShadow = schatten; m.receiveShadow = true; m.renderOrder = ordnung; m.matrixAutoUpdate = false; g.add(m); };
-    e.plan = new Path2D();
+    e.plan = new Path2D(); const stein = new Bau();
     for (const h of j.g) {
       for (let i = 0; i < h[0].length; i += 2) e.plan[i ? 'lineTo' : 'moveTo'](h[0][i], h[0][i + 1]); e.plan.closePath();
       haus(h, { wand, dach, glatt }, (ax, az, bx, bz, oben) => this.eintragen({ ax, az, bx, bz, oben }, e, 2));
@@ -216,7 +226,7 @@ export class Welt {
     const [ka, kb] = e.k.split('_').map(Number), x0 = ka * this.d.kachel - this.d.hx, z0 = kb * this.d.kachel - this.d.hz;
     for (const h of j.h ?? []) {
       if (++takt % 8 === 0) yield;
-      hausEcht(h, x0, z0, { wand, dach, glatt, nummer }, (ax, az, bx, bz, oben) => this.eintragen({ ax, az, bx, bz, oben }, e, 2), (x, z) => this.hoehe(x, z), (x, z, unten, oben) => this.eintragen({ planke: true, ax: x, az: z, bx: x, bz: z, r: .08, unten, oben }, e));
+      hausEcht(h, x0, z0, { wand, dach, glatt, nummer, stein }, (ax, az, bx, bz, oben) => this.eintragen({ ax, az, bx, bz, oben }, e, 2), (x, z) => this.hoehe(x, z), (x, z, unten, oben) => this.eintragen({ planke: true, ax: x, az: z, bx: x, bz: z, r: .08, unten, oben }, e));
       h[3].forEach((i, n) => e.plan[n ? 'lineTo' : 'moveTo'](x0 + h[0][i * 3] / 20, z0 + h[0][i * 3 + 1] / 20)); e.plan.closePath(); if (h[7]) { const i = h[3][0] * 3, [s, n] = h[7].split('|'); e.adr.push([x0 + h[0][i] / 20, z0 + h[0][i + 1] / 20, s, n]); }
     }
     // Wege von unten nach oben: Bach, Gehweg, Erde, Asphalt, Striche
@@ -239,7 +249,7 @@ export class Welt {
       for (let i = 0; i < k.length / 2 - 1; i++) this.eintragen({ deck: true, ax: k[i * 2], az: k[i * 2 + 1], bx: k[i * 2 + 2], bz: k[i * 2 + 3], ah: belagh[i], bh: belagh[i + 1], w: b / 2 + .3 }, e, b);
       if (art === 'rail') this.gleis(hoch, k, decks);
     }
-    const mauer = new Bau(); for (const [art, x, z, w, br, unten, oben] of j.q ?? []) { // Brücken stehen auf Pfeilern und Widerlagern
+    dazu(stein, S.BRUCH, true); const mauer = new Bau(); for (const [art, x, z, w, br, unten, oben] of j.q ?? []) { // Brücken stehen auf Pfeilern und Widerlagern
       const c = Math.cos(w), s = Math.sin(w), H = oben - unten, an = (l, q) => [x + c * l + s * q, z - s * l + c * q], teil = (bau, l, q, y, bx, by, bz, f) => { const [X, Z] = an(l, q); bau.kasten(X, y, Z, bx, by, bz, w, f); };
       if (art === 0) { teil(mauer, 0, 0, unten, 1.5, H - .9, br - 1, [1, 1, 1]); for (const q of [-1, 1]) teil(hoch, 0, q * (br - .8) / 2, unten, 1.8, H, .9, F.beton); teil(hoch, 0, 0, oben - .95, 1.9, .95, br, F.beton); teil(hoch, 0, 0, unten, 1.9, 1.5, br, F.beton); } // Ziegel im Betonrahmen
       else { const d = Math.max(.7, Math.min(1.5, H * .1)), n = br > 5 ? 2 : 1; for (let i = 0; i < n; i++) teil(hoch, 0, n < 2 ? 0 : (i - .5) * (br - d), unten, d, H, d, F.beton); teil(hoch, 0, 0, oben - .9, d * 1.25, .9, br + .4, F.beton); teil(hoch, 0, 0, unten, d * 2, 1.35, n < 2 ? d * 2 : br + 1, F.beton); }
@@ -250,7 +260,8 @@ export class Welt {
       const v = []; for (let i = 0; i < k.length; i += 2) v.push(new THREE.Vector2(k[i], k[i + 1])); const h = v.map((p) => [p.x, this.hoehe(p.x, p.y) + .03, p.y]); let t; try { t = THREE.ShapeUtils.triangulateShape(v, []); } catch { continue; }
       for (let [a, b, c] of t) { if ((v[b].x - v[a].x) * (v[c].y - v[a].y) - (v[b].y - v[a].y) * (v[c].x - v[a].x) > 0) [b, c] = [c, b]; this.haften(weg, h[a], h[b], h[c], F.asphalt); }
     }
-    yield; for (const [ax, az, bx, bz] of j.w) this.band(strich, [ax, az, bx, bz], .14, F.strich, false);
+    yield; for (const [ax, az, bx, bz] of j.w) this.band(strich, [ax, az, bx, bz], .14, F.strich, false); for (let i = 0; i < (j.p?.length ?? 0); i += 4) this.band(strich, j.p.slice(i, i + 4), .1, F.strich, false);
+    e.netz = j.v ?? []; if (j.c) { const n = j.c.length / 5, c = e.autos = new Float32Array(n * 8), [a, b] = e.k.split('_').map(Number), x0 = a * this.d.kachel - this.d.hx, z0 = b * this.d.kachel - this.d.hz; for (let i = 0; i < n; i++) { const [t, f, X, Z, r] = j.c.slice(i * 5, i * 5 + 5), x = x0 + X / 10, z = z0 + Z / 10, w = r / 100, S = Math.sin(w), C = Math.cos(w), H = (l, q) => this.hoehe(x + S * l + C * q, z + C * l - S * q), v = H(1.4, 0), h = H(-1.4, 0), li = H(0, .75), re = H(0, -.75); c.set([t, f, x, z, w, (v + h + li + re) / 4 + .03, -Math.atan2(v - h, 2.8), Math.atan2(li - re, 1.5)], i * 8); } } // geparkte Autos stehen, wie der Boden es will
     yield; for (const [a, k] of j.l ?? []) this.planke(a === 2 ? beton : hoch, e, a, k);
     e.wegstuecke = []; for (const [art, b, belag, geh, , k] of j.s) if (belag !== 5) for (let i = 0; i < k.length - 2; i += 2) e.wegstuecke.push([k[i], k[i + 1], k[i + 2] - k[i], k[i + 3] - k[i + 1], b / 2 + .22 + (geh & 1 ? 1.7 : 0)]); e.hecken = []; const kerne = S.HECKENSTOFF.map(() => new Bau()); for (const [a, h, k, sorte] of j.z) if (a === 'hedge') { const s = sorte ?? Math.abs(Math.round(k[0] * 7 + k[1] * 3)) % 3; this.hecke(kerne[s], k, h, s, e); } else if (a !== 'bach') this.zaun(glatt, a, h, k, e); kerne.forEach((b, i) => dazu(b, S.HECKENSTOFF[i], true)); this.heckenStand = (this.heckenStand ?? 0) + 1;
     for (const [bel, p] of j.e ?? []) { const v = []; for (let i = 0; i < p.length; i += 2) v.push(new THREE.Vector2(p[i], p[i + 1])); let t; try { t = THREE.ShapeUtils.triangulateShape(v, []); } catch { continue; } const h = v.map((q) => [q.x, this.hoehe(q.x, q.y) + .03, q.y]); for (let [a, b, c] of t) { if ((v[b].x - v[a].x) * (v[c].y - v[a].y) - (v[b].y - v[a].y) * (v[c].x - v[a].x) > 0) [b, c] = [c, b]; this.haften(bel > 1 ? erde : unter, h[a], h[b], h[c], [F.asphalt, F.pflaster, F.erde, F.schotter, F.kies, F.gras][bel]); } } // gerundete Einmündungen von Wegen
@@ -260,7 +271,7 @@ export class Welt {
     if (e.lampen.length) { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(e.lampen.flatMap(([x, y, z, t, k]) => [x, y + k, z]), 3)); const m = new THREE.Points(q, lampenStoff); m.matrixAutoUpdate = false; m.renderOrder = 2; g.add(m); this.lampenStand++; }
     yield; dazu(wand, S.wandStoff, true); yield; dazu(dach, S.dachStoff, true); yield; dazu(glatt, S.glattStoff, true); dazu(nummer, NUMMER, false); yield; dazu(hoch, S.glattStoff, true); dazu(beton, S.betonStoff, true); dazu(deck, S.deckStoff, true); dazu(erde, S.wegStoff, false, -1.3); dazu(unter, S.wegStoff, false, -1.2); dazu(weg, S.wegStoff, false, -1); dazu(strich, S.wegStoff, false, -.8); // nach dem Gelände, vor allem anderen: so übermalt die Straße keine Reifen und Füße
     yield; yield* this.wald(e, g, j.b); yield;
-    { const t = this.boden[kb * this.d.nx + ka], f = t.nah = this.gelaende(ka, kb, 1, true); this.bildFuer(ka, kb).then((s) => { if (t.nah === f) { t.m.geometry = f; t.m.material = s; } }, () => {}); } // beides zusammen, sonst klebt kurz das falsche Bild am Gelände
+    { const t = this.boden[kb * this.d.nx + ka], f = t.nah = j.f ? this.feinesGelaende(ka, kb, j.f) : this.gelaende(ka, kb, 1, true); this.bildFuer(ka, kb).then((s) => { if (t.nah === f) { t.m.geometry = f; t.m.material = s; } }, () => {}); } // beides zusammen, sonst klebt kurz das falsche Bild am Gelände
     this.szene.add(g); e.gruppe = g; e.j = null;
   }
   gleis(bau, k, decks, wege = []) {

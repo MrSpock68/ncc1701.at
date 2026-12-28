@@ -23,7 +23,7 @@ export class Spieler {
     const S = sin(this.richtung), C = cos(this.richtung), y = this.p.y + .5; if (abs(p.y - this.p.y) > 1.2 + hypot(p.x - this.p.x, p.z - this.p.z) * .12 || !this.w.inStadt(p.x, p.z)) return false;
     let tief = 1e9, hoch = -1e9; for (const l of [-L, 0, L]) for (const b of [-B, B]) { const h = this.w.grund(p.x + S * l + C * b, p.z + C * l - S * b, p.y + .4); tief = min(tief, h); hoch = max(hoch, h); } if (hoch - tief > (L > 1 ? .75 : .4)) return false;
     if (this.w.stoss({ x: p.x, z: p.z }, r, p.y) || this.w.stoss({ x: p.x + S * L * .6, z: p.z + C * L * .6 }, r, p.y) || this.w.stoss({ x: p.x - S * L * .6, z: p.z - C * L * .6 }, r, p.y) || this.w.sicht({ ...this.p, y }, { ...p, y: p.y + .5 }) < 1 || this.w.planke_(this.p, p)) return false;
-    return !['rad', 'moped', 'auto'].some((a) => { const s = this.steht[a]; return s && hypot(s.x - p.x, s.z - p.z) < (L > 1 || a === 'auto' ? 2.9 : 1.3); });
+    if ((this.hindernis?.(p.x, p.z) ?? []).some((h) => hypot(h.x - p.x, h.z - p.z) < h.L + L * .8)) return false; return !['rad', 'moped', 'auto'].some((a) => { const s = this.steht[a]; return s && hypot(s.x - p.x, s.z - p.z) < (L > 1 || a === 'auto' ? 2.9 : 1.3); });
   }
   neben(v, s) { const S = sin(this.richtung), C = cos(this.richtung), x = this.p.x + S * v + C * s, z = this.p.z + C * v - S * s; return { x, z, y: this.w.grund(x, z, this.p.y + 2) }; }
   stelle(a, x, z, r, von) { // von: Höhe, auf der es stehen soll, sonst landet es unter einer Brücke auf der Platte
@@ -121,8 +121,8 @@ export class Spieler {
   umgehen() { this.anstoss(this.p, .32); }
   /** Kreis (Radius r) aus dem abgestellten Auto und Rad herausschieben; liefert die Stoßrichtung oder null */
   anstoss(o, r) {
-    let n = null; for (const [a, L0, B0] of [['auto', 1.92, .87], ['rad', .85, .12], ['moped', .95, .16]]) {
-      const s = this.steht[a]; if (!s || abs(s.y - this.p.y) > 1.5) continue; const S = sin(s.r), C = cos(s.r), dx = o.x - s.x, dz = o.z - s.z, l = dx * S + dz * C, q = dx * C - dz * S, L = L0 + r, B = B0 + r; if (abs(l) >= L || abs(q) >= B) continue;
+    let n = null; for (const [a, L0, B0, fremd] of [['auto', 1.92, .87], ['rad', .85, .12], ['moped', .95, .16], ...(this.hindernis?.(o.x, o.z) ?? []).map((h) => ['', h.L, h.B, h])]) {
+      const s = fremd ?? this.steht[a]; if (!s || abs(s.y - this.p.y) > 1.5) continue; const S = sin(s.r), C = cos(s.r), dx = o.x - s.x, dz = o.z - s.z, l = dx * S + dz * C, q = dx * C - dz * S, L = L0 + r, B = B0 + r; if (abs(l) >= L || abs(q) >= B) continue;
       let nl = 0, nq = 0; if (L - abs(l) < B - abs(q)) nl = sign(l) || 1; else nq = sign(q) || 1; const wl = nl ? nl * L : l, wq = nq ? nq * B : q; o.x = s.x + S * wl + C * wq; o.z = s.z + C * wl - S * wq; n = { x: S * nl + C * nq, z: C * nl - S * nq };
     } return n;
   }
