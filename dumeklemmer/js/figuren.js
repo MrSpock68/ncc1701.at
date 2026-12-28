@@ -4,6 +4,7 @@ const M = (f, x = {}) => new THREE.MeshLambertMaterial({ color: f, ...x }), P = 
 const HAUT = M('#e6b08c'), WANGE = M('#dd9478'), HAAR = M('#4a3222'), AUGE = P('#1a1512', 80, '#ffffff'), MUND = M('#8f4436'), JACKE = M('#dba41f'), SAUM = M('#b07f12'), HOSE = M('#35435c'), GURT = M('#2a2320'), SCHUH = M('#7a4a2c'), SOHLE = M('#e9e4d6'), RUCK = M('#22568f'), RUCK2 = M('#173c66'), HELM = P('#f2f2ee', 60, '#888888');
 const GUMMI = M('#1b1c1e'), SCHWARZ = P('#17181b', 40, '#444444'), CHROM = P('#c3c8cc', 90, '#ffffff'), SILBER = P('#a9afb5', 60, '#cccccc'), RAHMEN = P('#1c5fb4', 70, '#88aadd'), LACK = P('#14265f', 85, '#93a8e6'), GLAS = P('#1c2a34', 120, '#9fb6c4'), SCHEIBE = P('#9fc0cf', 140, '#ffffff', { transparent: true, opacity: .28, side: THREE.DoubleSide, depthWrite: false }), DUNKEL = M('#101114', { side: THREE.DoubleSide }), LEDER = M('#23242a');
 export const SCHEINWERFER = M('#fff6d8', { emissive: '#bfae78' }), RUECKLICHT = M('#a8120f', { emissive: '#5a0705' });
+export const STOFFE = { HAUT, WANGE, HAAR, JACKE, SAUM, HOSE, RUCK, RUCK2, RAHMEN, SCHEINWERFER, RUECKLICHT };
 const netz = (g, m, x = 0, y = 0, z = 0, o) => { const n = new THREE.Mesh(g, m); n.position.set(x, y, z); n.castShadow = true; o?.add(n); return n; };
 const gruppe = (o, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); o?.add(g); return g; };
 const stab = (o, a, b, r, m, r2 = r) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), n = netz(new THREE.CylinderGeometry(r2, r, A.distanceTo(B), 10), m, 0, 0, 0, o); n.position.copy(A).lerp(B, .5); n.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.sub(A).normalize()); return n; };
@@ -45,7 +46,7 @@ export function mensch() {
   const hand = (b, y) => { netz(new THREE.CylinderGeometry(.049, .051, .035, 14), SAUM, 0, y + .062, 0, b); netz(new THREE.CylinderGeometry(.024, .026, .04, 10), HAUT, 0, y + .035, 0, b); const n = netz(new THREE.TorusGeometry(.034, .0165, 8, 18, 4.9), HAUT, 0, y - .005, 0, b); n.rotation.set(0, Math.PI / 2, Math.PI / 2 - .55); }; // Greifhand
   const beine = [-1, 1].map((s) => glied(h, s * .1, -.03, .42, .42, .075, HOSE, HOSE, fuss)), arme = [-1, 1].map((s) => glied(t, s * .245, .48, .28, .26, .054, JACKE, JACKE, hand));
   buendeln(w); let ph = 0; const tracht = (x, y, z) => { helm.visible = x; haar.visible = !x; brille.visible = y; ruck.visible = z; };
-  return { o: w, gehen(dt, v, luft) {
+  return { o: w, teile: { t, k, beine, arme, helm, haar, brille, ruck }, gehen(dt, v, luft) {
     tracht(false, false, true); w.scale.setScalar(1); ph += dt * (3 + v * 1.35) * (v > .2 ? 1 : 0); const a = Math.min(1, v / 5), s = Math.sin(ph), run = Math.min(1, v / 7), ruhe = (this.ruhe = (this.ruhe ?? 0) + dt), still = 1 - Math.min(1, v * 2);
     h.position.y = .92 + Math.abs(Math.cos(ph)) * .05 * a; h.rotation.set(0, s * .1 * a, 0); t.rotation.set(.05 + run * .2 + Math.sin(ruhe * 1.7) * .012 * still, -s * .16 * a, 0); k.rotation.set(-t.rotation.x * .6, Math.sin(ruhe * .43) * Math.sin(ruhe * .19) * .55 * still, 0); for (const [o] of [...beine, ...arme]) o.rotation.set(0, 0, 0);
     beine.forEach(([o, u], i) => { const q = i ? s : -s, c = Math.cos(ph) * (i ? 1 : -1); o.rotation.x = luft ? -.5 + i * .6 : -q * .85 * a; u.rotation.x = luft ? .9 : Math.max(0, c) * 1.3 * a + .04; });
@@ -96,7 +97,7 @@ export function fahrrad() {
   const staender = gruppe(w, -.05, .33, -.42); stab(staender, [0, 0, 0], [-.08, -.3, .06], .009, SCHWARZ); for (const y of [.262, .372]) stab(w, [.066, y, -.03], [.066, y + (y < .3 ? .05 : .005), -.52], .004, CHROM); // Ständer und Kette
   const k = gruppe(w, 0, .3, -.05), pedale = [-1, 1].map((q) => { stab(k, [q * .075, 0, 0], [q * .08, q * .16, 0], .012, SCHWARZ); quader(k, q * .125, q * .16, 0, .09, .02, .085, SCHWARZ); for (const z of [-.045, .045]) quader(k, q * .125, q * .16, z, .05, .012, .004, M('#e8941a')); return punkt(k, q * .11, q * .16, 0); }); { const n = netz(new THREE.TorusGeometry(.062, .006, 6, 28), CHROM, .066, 0, 0, k); n.rotation.y = Math.PI / 2; }
   buendeln(w); let p = 0;
-  return { o: w, lenker: l, staender, griffe, pedale, rollen(dt, v, tritt) { raeder.forEach((r) => { r.rotation.x += v * dt / .35; }); if (tritt) p += dt * (3 + Math.abs(v) * .7); k.rotation.x = p; return p; } };
+  return { o: w, raeder, kurbel: k, lenker: l, staender, griffe, pedale, rollen(dt, v, tritt) { raeder.forEach((r) => { r.rotation.x += v * dt / .35; }); if (tritt) p += dt * (3 + Math.abs(v) * .7); k.rotation.x = p; return p; } };
 }
 // ---- Moped: fünfzig Kubik im Stil der späten Siebziger, orange mit viel Chrom ----
 export function moped() {

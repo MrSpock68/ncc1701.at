@@ -1,10 +1,13 @@
 // Leben auf der Straße: geparkte Autos, entspannter Verkehr, Fußgänger und Radfahrer rund um den Spieler.
 import * as THREE from 'three';
-import { LACK, TYPEN, autoReihen, leuteReihen } from './wagen.js';
+import { LACK, TYPEN, Reihe, autoReihen } from './wagen.js';
+import { SATTEL, geht, leuteReihen, radelt } from './leute.js';
 
 const { sin, cos, abs, min, max, hypot, atan2, PI, sign } = Math, W = Math.random, zw = (a, b) => a + W() * (b - a), klemme = (v, a = 0, b = 1) => min(b, max(a, v)), dreh = (a) => atan2(sin(a), cos(a)), wahl = (l) => l[Math.floor(W() * l.length)];
-const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), P = new THREE.Vector3(), G = new THREE.Vector3(1, 1, 1), F = (f) => new THREE.Color(f);
+const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), P = new THREE.Vector3(), G = new THREE.Vector3(1, 1, 1), GR = new THREE.Vector3(), F = (f) => new THREE.Color(f);
 const JACKEN = ['#2b3a55', '#7a2f2f', '#3f5a43', '#1f2226', '#8b8f94', '#c8a24a', '#5b3f66', '#b9b2a4', '#2f6f7d', '#a8502e'].map(F), HOSEN = ['#2c3646', '#1d1e22', '#4a4a48', '#6a5a46', '#39465a'].map(F), HAARE = ['#2b1f18', '#5a4030', '#8a6a42', '#b8b2a8', '#16130f', '#a03c28'].map(F), RAEDER = ['#1d3f7a', '#8d1f1c', '#2a2c30', '#d8d8d4', '#3e6b46'].map(F);
+/** Wie voll es ist: 1 war beim ersten Rundgang zu viel */
+const DICHTE = .9;
 /** Verkehr und Leute je Stunde, 0 bis 1 */
 const STUNDE_AUTO = [.1, .06, .05, .05, .08, .25, .55, .95, 1, .8, .7, .7, .75, .75, .75, .85, 1, 1, .85, .6, .45, .35, .25, .16], STUNDE_LEUTE = [.05, .03, .02, .02, .03, .1, .25, .55, .7, .8, .9, .95, .95, .9, .95, 1, 1, .95, .8, .55, .4, .28, .18, .1];
 
@@ -19,7 +22,7 @@ const T1 = {}, T2 = {}, T3 = {};
 
 export class Verkehr {
   constructor(szene, welt, zeit) { Object.assign(this, { szene, welt, zeit }); this.kacheln = new Map(); this.knoten = new Map(); this.kanten = new Set(); this.autos = []; this.leute = []; this.geparkt = []; this.nah = []; this.an = true; this.grenze = [24, 20]; this.stand = -1; this.x = this.z = 1e9; this.takt = 0; this.sicht = 340; this.hupen = () => {}; this.laut = 0; this.reihen = null; this.t = 0; }
-  stufe(autos, leute, sicht) { this.grenze = [autos, leute]; this.sicht = sicht; this.x = 1e9; }
+  stufe(autos, leute, sicht) { this.grenze = [autos * DICHTE, leute * DICHTE]; /* Zahl der ganz feinen Figuren */ this.fein = leute < 10 ? 3 : leute < 20 ? 6 : 12; this.sicht = sicht; this.x = 1e9; }
   leeren() { this.autos.length = this.leute.length = 0; for (const k of this.knoten.values()) k.halter = null; }
   // ---- Netz aus den geladenen Kacheln
   netz() {
@@ -44,7 +47,7 @@ export class Verkehr {
     kamera.getWorldDirection(P); const vorn = ((o.x - x) * P.x + (o.z - z) * P.z) / d > .45; if (!ziel && vorn && d < (auto ? 170 : 70)) return; const liste = auto ? this.autos : this.leute; if (liste.some((a) => hypot(a.x - o.x, a.z - o.z) < (auto ? 16 : 4))) return;
     const a = { k, r, s, x: o.x, z: o.z, r0: 0, w: atan2(o.dx * r, o.dz * r), v: 0, off: 0, n: null, y: this.welt.grund(o.x, o.z, 1e3), neig: 0, rad: 0, geduld: 0, eile: zw(.86, 1.04) };
     if (auto) { a.typ = wahl([0, 0, 1, 1, 1, 2, 2, 3, 3, 4, 5]); a.farbe = LACK[wahl([0, 0, 1, 1, 2, 2, 3, 3, 4, 5, 6, 7, 8, 9])]; a.L = TYPEN[a.typ].L; a.spur = k.art === 4 ? wahl([-3.75, 0, 3.75, 3.75, 3.75]) : 0; a.v = k.v / 3.6 * .6; }
-    else { const rad = W() < (this.sommer ? .34 : .2) && (k.art !== 3 || k.b > 1.7); Object.assign(a, { rad_: rad, seite: W() < .5 ? 1 : -1, tempo: rad ? zw(4, 6) : zw(1.05, 1.6), gr: rad ? 1 : wahl([1, 1, 1.03, .97, .94, .72]) * zw(.98, 1.02), jacke: wahl(JACKEN), hose: wahl(HOSEN).toArray(), haar: wahl(HAARE).toArray(), farbe: wahl(RAEDER), ph: W() * 6, pause: 0 }); a.v = a.tempo; }
+    else { const rad = W() < (this.sommer ? .34 : .2) && (k.art !== 3 || k.b > 1.7); Object.assign(a, { rad_: rad, seite: W() < .5 ? 1 : -1, tempo: rad ? zw(4, 6) : zw(1.05, 1.6), gr: rad ? 1 : wahl([1, 1, 1.03, .97, .94, .72]) * zw(.98, 1.02), jacke: wahl(JACKEN), hose: wahl(HOSEN).toArray(), haar: wahl(HAARE).toArray(), dinge: [rad && W() < .7 ? 4 : this.sommer ? wahl([1, 1, 2]) : wahl([1, 1, 2, 2, 3]), W() < .22 ? 1 : 0, wahl([0, 0, 0, .04, .1, .1, .3, .6, .85]), W() < .25 ? 2 : 0], breit: zw(.93, 1.09), schaut: 0, farbe: wahl(RAEDER), ph: W() * 6, pause: 0, lenk: 0 }); a.v = a.tempo; }
     a.n = this.weiter(a, auto); a.off = auto ? this.spur(a) : this.gehspur(a); a.x += -o.dz * r * a.off; a.z += o.dx * r * a.off; if (this.welt.hoehe(a.x, a.z) < a.y - 40) return; a.y = this.hoehe(a, 1e3); liste.push(a); return a;
   }
   hoehe(a, von = a.y + .6) { return this.welt.grund(a.x, a.z, von); }
@@ -76,19 +79,21 @@ export class Verkehr {
   }
   /** Strecke nachführen, am Ende auf die nächste Kante */
   folgen(a, auto) {
-    const k = a.k, d = k.lot(a.x, a.z, a.r > 0 ? a.s : k.l - a.s); a.s = a.r > 0 ? d : k.l - d; if (a.s < k.l - (auto ? .8 : .35)) return; if (!a.n) { a.fort = true; return; } const n = this.knoten.get(a.r > 0 ? k.B : k.A); a.vor = n; [a.k, a.r] = a.n; a.s = 0; const d2 = a.k.lot(a.x, a.z, a.r > 0 ? 0 : a.k.l); a.s = max(0, a.r > 0 ? d2 : a.k.l - d2); a.n = this.weiter(a, auto);
+    const k = a.k, d = k.lot(a.x, a.z, a.r > 0 ? a.s : k.l - a.s); const alt = a.s; a.s = a.r > 0 ? d : k.l - d; if (!auto) a.s = max(a.s, alt + a.v * .012); /* an engen Ecken nicht stehen bleiben */ if (a.s < k.l - (auto ? .8 : .35)) return; if (!a.n) { a.fort = true; return; } const n = this.knoten.get(a.r > 0 ? k.B : k.A); a.vor = n; [a.k, a.r] = a.n; a.s = 0; const d2 = a.k.lot(a.x, a.z, a.r > 0 ? 0 : a.k.l); a.s = max(0, a.r > 0 ? d2 : a.k.l - d2); a.n = this.weiter(a, auto);
   }
+  /** Liegt das Ziel hinten, bei einer Drehrichtung bleiben */
+  wende(a, w) { if (abs(w) < 1.6) a.rum = 0; else a.rum ||= sign(w); return a.rum && sign(w) !== a.rum ? w + a.rum * 2 * PI : w; }
   // ---- Gehen und Radeln
   gehen(a, dt, sp, regen) {
     if (a.pause > 0) { a.pause -= dt; a.v = max(0, a.v - dt * 3); } else { a.v += (a.tempo * (regen && !a.rad_ ? 1.15 : 1) - a.v) * min(1, dt * 2); if (!a.rad_ && W() < dt * .012) a.pause = zw(2, 7); }
-    const dx = sp.p.x - a.x, dz = sp.p.z - a.z, d = hypot(dx, dz), f = dx * sin(a.w) + dz * cos(a.w); let weich = 0; if (d < (a.rad_ ? 7 : 2.6) && f > 0) { const q = dx * cos(a.w) - dz * sin(a.w); if (abs(q) < 1.1) { weich = q > 0 ? 1 : -1; if (a.rad_ && d < 2.6) a.v = max(0, a.v - dt * 9); else if (d < 1.1) a.v = max(0, a.v - dt * 5); } if (!a.rad_ && d < 2.4 && !a.gruss) { a.gruss = true; this.gruss?.(); } }
+    const dx = sp.p.x - a.x, dz = sp.p.z - a.z, d = hypot(dx, dz), f = dx * sin(a.w) + dz * cos(a.w); let weich = 0, frei = true; if (d < (a.rad_ ? 7 : 2.6) && f > 0) { const q = dx * cos(a.w) - dz * sin(a.w); if (abs(q) < 1.2) { frei = false; weich = a.seit ||= q > 0 ? 1 : -1; /* einmal entscheiden, dabei bleiben */ if (a.rad_ && d < 2.6) a.v = max(0, a.v - dt * 9); else if (d < 1.1) a.v = max(0, a.v - dt * 5); } if (!a.rad_ && d < 2.4 && !a.gruss) { a.gruss = true; this.gruss?.(); } }
     if (a.rad_) for (const b of this.autos) { const X = b.x - a.x, Z = b.z - a.z, v = X * sin(a.w) + Z * cos(a.w); if (v > 0 && v < 6 && abs(X * cos(a.w) - Z * sin(a.w)) < 1.4 && cos(b.w - a.w) > -.3) a.v = min(a.v, max(0, (v - 3.2) * 2)); }
-    const o0 = this.gehspur(a); a.off += klemme(o0 - a.off, -dt * 1.1, dt * 1.1); a.nq = undefined; if (a.n) { const t = a.k, r = a.r; [a.k, a.r] = a.n; const s = a.s; a.s = 0; a.nq = this.gehspur(a); a.s = s; a.k = t; a.r = r; } const o = this.voraus(a, a.rad_ ? 2.2 + a.v * .35 : 1.5, a.off, T1), w = dreh(atan2(o.x - a.x, o.z - a.z) - a.w) + weich * -.55; a.w = dreh(a.w + klemme(w, -1, 1) * min(1, dt * (a.rad_ ? 3.4 : 5)) * (a.v > .1 ? 1 : 0)); a.lenk = w; a.x += sin(a.w) * a.v * dt; a.z += cos(a.w) * a.v * dt; a.ph += dt * (a.rad_ ? a.v * 1.25 : (3 + a.v * 1.7) * (a.v > .15 ? 1 : 0)); a.rad += a.v * dt / .34; this.folgen(a, false); const y = this.hoehe(a); a.y += (y - a.y) * min(1, dt * 12);
+    const o0 = this.gehspur(a); a.off += klemme(o0 - a.off, -dt * 1.1, dt * 1.1); a.nq = undefined; if (a.n) { const t = a.k, r = a.r; [a.k, a.r] = a.n; const s = a.s; a.s = 0; a.nq = this.gehspur(a); a.s = s; a.k = t; a.r = r; } const o = this.voraus(a, a.rad_ ? 2.2 + a.v * .35 : 1.5, a.off, T1), w0 = (a.weich = (a.weich ?? 0) + (weich - (a.weich ?? 0)) * min(1, dt * 3.5), this.wende(a, dreh(atan2(o.x - a.x, o.z - a.z) - a.w)) - a.weich * .55), w = klemme(w0 * (a.rad_ ? 3 : 4), a.rad_ ? -1.6 : -3, a.rad_ ? 1.6 : 3) * min(1, a.v / .5); if (frei) a.seit = 0; a.dreht = (a.dreht ?? 0) + (w - (a.dreht ?? 0)) * min(1, dt * 9); a.w = dreh(a.w + a.dreht * dt); a.lenk += (a.dreht - a.lenk) * min(1, dt * 5); a.x += sin(a.w) * a.v * dt; a.z += cos(a.w) * a.v * dt; a.ph += dt * (a.rad_ ? 1.2 + a.v * .85 : a.v * 3.8 / a.gr); a.rad += a.v * dt / .35; this.folgen(a, false); const y = this.hoehe(a); a.y += (y - a.y) * min(1, dt * 12);
     if (a.rad_) { const S = sin(a.w) * .5, C = cos(a.w) * .5; a.neig += (-atan2(klemme(this.welt.grund(a.x + S, a.z + C, a.y + .6) - this.welt.grund(a.x - S, a.z - C, a.y + .6), -.5, .5), 1) - a.neig) * min(1, dt * 8); }
   }
   // ---- Takt
   schritt(dt, sp, { kamera, nacht, regen, tag, art }) {
-    this.t += dt; this.reihen ??= { autos: autoReihen(this.szene, 90, 700), leute: leuteReihen(this.szene, 48) }; const { x, z } = sp.p; this.sommer = tag > 95 && tag < 285;
+    this.t += dt; this.auge = kamera.position; this.reihen ??= { autos: autoReihen(this.szene, 90, 700), leute: leuteReihen(this.szene, Reihe, this.fein ?? 10, 48) }; const { x, z } = sp.p; this.sommer = tag > 95 && tag < 285;
     if ((this.takt -= dt) < 0) { this.takt = .4; this.netz(); const st = this.welt.heckenStand; if (st !== this.stand) { this.stand = st; this.x = 1e9; } }
     if (this.an) { const h = new Date().getHours(), i = { morgen: 7, tag: 14, abend: 18, nacht: 23 }[art] ?? h; this.menge = [STUNDE_AUTO[i], STUNDE_LEUTE[i] * (1 - .55 * min(1, regen * 2))]; for (const [l, auto, n] of [[this.autos, true, 0], [this.leute, false, 1]]) if (l.length < Math.round(this.grenze[n] * this.menge[n]) && W() < dt * (l.length < 4 ? 9 : 4)) this.neu(auto, sp, kamera);
       for (const a of this.autos) this.fahren(a, dt, sp); for (const a of this.leute) this.gehen(a, dt, sp, regen > .1); const weit = (a, R) => hypot(a.x - x, a.z - z) > R || a.k.weg; for (const [l, R, n] of [[this.autos, 390, 45], [this.leute, 165, 25]]) for (let i2 = l.length - 1; i2 >= 0; i2--) { const a = l[i2]; if (weit(a, R) || (a.fort && hypot(a.x - x, a.z - z) > n)) l.splice(i2, 1); else if (a.fort) { a.fort = false; a.r = -a.r; if (a.k.ein && this.autos === l) a.r = -a.r; a.s = max(0, a.k.l - a.s); a.n = this.weiter(a, l === this.autos); } } }
@@ -100,10 +105,15 @@ export class Verkehr {
     this.x = x; this.z = z; const l = this.geparkt = []; this.nah = []; const R = this.sicht; for (const e of this.welt.offen.values()) { const c = e.autos; if (!c) continue; for (let i = 0; i < c.length; i += 8) { const d = hypot(c[i + 2] - x, c[i + 3] - z); if (d > R) continue; l.push([c, i, d]); if (d < 26) this.nah.push({ x: c[i + 2], z: c[i + 3], y: c[i + 5], r: c[i + 4], L: TYPEN[c[i]].L / 2, B: TYPEN[c[i]].B / 2 }); } } l.sort((a, b) => a[2] - b[2]);
   }
   zeichne(nacht, regen, x, z) {
-    const { autos, leute } = this.reihen; for (const [a, b] of autos) { a.leer(); b.leer(); } const setze = (t, d, farbe, w) => { const r = autos[t][d < 62 && autos[t][0].n < autos[t][0].platz ? 0 : 1]; r.setze(M, farbe, { zust: w }); }, AUS = [0, 0, 0, 0];
+    const { autos, leute } = this.reihen; for (const [a, b] of autos) { a.leer(); b.leer(); } const setze = (t, d, farbe, w) => { const r = autos[t][d < 34 && autos[t][0].n < autos[t][0].platz ? 0 : 1]; r.setze(M, farbe, { zust: w }); }, AUS = [0, 0, 0, 0];
     for (const [c, i] of this.geparkt) { E.set(c[i + 6], c[i + 4], c[i + 7]); M.compose(P.set(c[i + 2], c[i + 5], c[i + 3]), Q.setFromEuler(E), G); setze(c[i], hypot(c[i + 2] - x, c[i + 3] - z), LACK[c[i + 1]], AUS); }
     for (const a of this.autos) { E.set(a.neig, a.w, 0); M.compose(P.set(a.x, a.y + .02, a.z), Q.setFromEuler(E), G); setze(a.typ, hypot(a.x - x, a.z - z), a.farbe, [nacht > .1 || regen ? 1 : .12, a.bremst, a.rad % 6.2832, 0]); } for (const [a, b] of autos) { a.fertig(); b.fertig(); }
-    leute.mensch.leer(); leute.rad.leer(); for (const a of this.leute) { E.set(a.neig, a.w, a.rad_ ? klemme(-a.lenk * .25, -.2, .2) : 0); Q.setFromEuler(E); const g = P.clone().setScalar(a.gr); if (a.rad_) { M.compose(P.set(a.x, a.y, a.z), Q, G); leute.rad.setze(M, a.farbe, { gang: [a.rad % 6.2832, 0, 0, 0] }); P.set(0, .11, -.2).applyQuaternion(Q); P.x += a.x; P.y += a.y; P.z += a.z; } else P.set(a.x, a.y, a.z); M.compose(P, Q, g); leute.mensch.setze(M, a.jacke, { gang: [a.ph % 6.2832, klemme(a.v / 1.4), a.rad_ ? 1 : 0, regen && !a.rad_ ? 1 : 0], hose: a.hose, haar: a.haar }); } leute.mensch.fertig(); leute.rad.fertig();
+    for (const k in leute) for (const r of leute[k]) r.leer(); const { x: kx, y: ky, z: kz } = this.auge ?? { x, y: 0, z }, fern = (a) => (a.x - kx) ** 2 + (a.z - kz) ** 2 + (a.y - ky) ** 2; // die Nächsten zuerst, sie bekommen das feine Netz
+    for (const a of [...this.leute].sort((p, q) => fern(p) - fern(q))) {
+      const nah = fern(a) < 320, setz = (k, farbe, w) => { const r = leute[k][nah && leute[k][0].n < min(this.fein ?? 10, leute[k][0].platz) ? 0 : 1]; r.setze(M, farbe, w); }, schirm = regen && !a.rad_ ? 1 : 0, h = a.rad_ ? radelt(a.ph) : geht(a.ph, a.v, schirm);
+      E.set(a.neig, a.w, a.rad_ ? klemme(-a.lenk * a.v * .06, -.22, .22) : 0); Q.setFromEuler(E); a.schaut += ((a.pause > 0 ? sin(this.t * .7 + a.gr * 40) * .7 : 0) - a.schaut) * .04; h.rumpf[3] = a.schaut; const y = a.y + .035, werte = { ...h, dinge: [a.dinge[0], a.dinge[1], a.dinge[2], a.dinge[3] + schirm], hose: a.hose, haar: a.haar };
+      if (a.rad_) { M.compose(P.set(a.x, y, a.z), Q, G); setz('rad', a.farbe, { ...werte, bein: [a.rad % 6.2832, a.ph % 6.2832, 0, 0] }); P.set(0, 0, SATTEL).applyQuaternion(Q); P.x += a.x; P.y += y; P.z += a.z; M.compose(P, Q, G); } else M.compose(P.set(a.x, y, a.z), Q, GR.set(a.gr * a.breit, a.gr, a.gr * a.breit)); setz('mensch', a.jacke, werte);
+    } for (const k in leute) for (const r of leute[k]) r.fertig();
   }
   /** Was dem Spieler im Weg steht: Rechtecke mit Mitte, Richtung und halben Maßen */
   hindernis(x, z) { const l = []; for (const n of this.nah) if (abs(n.x - x) < 6 && abs(n.z - z) < 6) l.push(n); for (const a of this.autos) if (abs(a.x - x) < 7 && abs(a.z - z) < 7) l.push({ x: a.x, z: a.z, y: a.y, r: a.w, L: a.L / 2, B: TYPEN[a.typ].B / 2 }); for (const a of this.leute) if (abs(a.x - x) < 3 && abs(a.z - z) < 3) l.push({ x: a.x, z: a.z, y: a.y, r: a.w, L: a.rad_ ? .8 : .2, B: .2 }); return l; }
