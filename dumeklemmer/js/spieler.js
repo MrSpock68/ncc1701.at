@@ -9,7 +9,7 @@ export class Spieler {
     this.w = welt; this.k = kamera; this.p = new THREE.Vector3(); this.v = new THREE.Vector3(); this.richtung = 0; this.lenk = 0; this.tempo = 0; this.luft = false; this.neig = [0, 0]; this.kw = 0; this.kh = .24; this.ruhe = 9; this.fern = 1; this.weite = 1; this.art = 'fuss';
     this.mensch = mensch(); this.fahrrad = fahrrad(); this.moped = moped(); this.auto = auto(); this.szene = szene; this.feld = 62; for (const f of [this.mensch, this.fahrrad, this.moped, this.auto]) { f.o.rotation.order = 'YXZ'; szene.add(f.o); } this.modell = { fuss: this.mensch, rad: this.fahrrad, moped: this.moped, auto: this.auto }; this.steht = { rad: null, moped: null, auto: null };
   }
-  setze(x, z, r, bahn) { this.loslassen(); this.p.set(x, this.w.grund(x, z), z); this.v.set(0, 0, 0); this.tempo = 0; this.richtung = this.kw = r ?? this.richtung; this.ruhe = 9; this.sprung = true; if (!bahn) this.herholen(); }
+  setze(x, z, r, bahn) { if (this.bus) { this.bus = null; this.oepnv.meinSitz = null; this.mensch.o.visible = true; this.mensch.o.rotation.set(0, 0, 0); } this.loslassen(); this.p.set(x, this.w.grund(x, z), z); this.v.set(0, 0, 0); this.tempo = 0; this.richtung = this.kw = r ?? this.richtung; this.ruhe = 9; this.sprung = true; if (!bahn) this.herholen(); }
   /** Rad und Auto neben die Straße stellen, da wo man gerade ist */
   herholen() {
     const n = this.art !== 'auto' && this.strasse?.(this.p.x, this.p.z), fern = n && n.q > 60; for (const a of ['rad', 'moped', 'auto']) if (a !== this.art) this.steht[a] = null; if (fern) this.stelle('auto', n.x, n.z, n.r); // mitten im Wald wartet das Auto an der nächsten Straße
@@ -66,6 +66,7 @@ export class Spieler {
   }
   /** F oder Y: ein- oder aussteigen. Liefert true, wenn etwas passiert ist. */
   ein() {
+    if (this.oepnv && this.art === 'fuss' && !this.sitz && this.oepnv.tut(this)) return this.oepnv.druecken(this) ? 'bus' : true; if (this.bus) return true;
     if (this.art !== 'fuss') {
       if (this.w.bahn(this.p.x, this.p.z, this.p.y)) return 'bahn';
       if (abs(this.tempo) > 4) return false; const a = this.art, r = this.richtung; let ziel = null;
@@ -83,7 +84,7 @@ export class Spieler {
   schritt(dt, e) {
     if (e.bx || e.by || e.sx || e.sy) this.ruhe = 0; else this.ruhe += dt;
     this.kw = dreh(this.kw - e.bx - e.sx * 2.6 * dt); this.kh = begr(this.kh + e.by + e.sy * 1.7 * dt, -1.35, 1.3); if (e.rad) this.weite = begr(this.weite * (1 + e.rad * .12), .5, 3);
-    if (this.sitz) return this.sitzend(dt, e); if (e.neu.has('kamera')) this.weite = this.weite < 1.3 ? 1.7 : this.weite < 2 ? 2.6 : 1;
+    if (this.bus) return this.oepnv.mitfahren(this, dt, e); if (this.sitz) return this.sitzend(dt, e); if (e.neu.has('kamera')) this.weite = this.weite < 1.3 ? 1.7 : this.weite < 2 ? 2.6 : 1;
     if (e.neu.has('wenden')) { if (this.art === 'fuss') { this.kw = dreh(this.kw + PI); this.richtung = dreh(this.richtung + PI); } else if (!this.wende) { this.wende = PI; this.wendeS = e.x > .2 ? -1 : 1; } } if (this.art === 'fuss') this.wende = 0; if (this.wende) e = { ...e, x: 0, y: 0, gas: 0, bremse: 0, hand: 0, schnell: 0 };
     const n = max(1, Math.ceil(max(abs(this.tempo), 5) * dt / .35)); for (let i = 0; i < n; i++) {
       const vor = { x: this.p.x, y: this.p.y + .5, z: this.p.z }; if (this.wende) this.wenden(dt / n); this[{ fuss: 'laufen', rad: 'radfahren', moped: 'mopedfahren', auto: 'autofahren' }[this.art]](dt / n, e);

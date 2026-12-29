@@ -29,6 +29,7 @@ addEventListener('spielstart', () => { (function melde(n) { if (window.goatcount
   <div id="oben"><button data-tipp="pause">Pause</button><button data-tipp="karte">Karte</button><button data-tipp="strasse">Zur Straße</button><button data-tipp="kamera">Kamera</button></div>
   <div id="pedale"><span><button data-tipp="wenden" class="fahrt">Wenden</button><button data-tipp="hupe" class="fahrt">Hupe</button></span><button data-halt="bremse" class="fahrt">Bremse</button><button data-halt="gas" class="fahrt">Gas</button><button data-tipp="sprung" class="lauf">Springen</button></div>
   <div id="flugzeug" hidden></div>
+  <div id="bustafel" hidden></div>
   <div id="meldung" role="status"></div>
 </div>
 <div id="kartenblatt"><canvas id="karte"></canvas><div id="orte"></div><button id="zuknopf">Karte schließen</button><p><b>Stadtplan.</b> <span class="mitmaus">M oder Esc führt zurück ins Spiel. Klick auf die Karte springt zur nächsten Straße oder zum Weg. Mausrad zoomt, Ziehen verschiebt.</span><span class="mitfinger">Tippen springt zur nächsten Straße oder zum Weg. Zwei Finger zoomen, Ziehen verschiebt.</span></p></div>
@@ -55,6 +56,7 @@ addEventListener('spielstart', () => { (function melde(n) { if (window.goatcount
     <p>Baumarten im Wald: Baumartenklassifikation NRW, Wald und Holz NRW, <a href="https://www.govdata.de/dl-de/zero-2-0">Datenlizenz Deutschland Zero 2.0</a>, aus Satellitenbildern bestimmt.</p>
     <p>Wetter: Messwerte des <a href="https://www.dwd.de/">Deutschen Wetterdienstes</a> vom Flughafen Düsseldorf, abgerufen über <a href="https://brightsky.dev/">Bright Sky</a>. In den Optionen abschaltbar.</p>
     <p>Staus und Baustellen: Meldungen der <a href="https://www.autobahn.de/">Autobahn GmbH des Bundes</a> für A3, A44, A52 und A524, vereinfacht dargestellt und nicht zur Navigation geeignet. In den Optionen abschaltbar.</p>
+    <p>Busfahrplan: Soll-Fahrplandaten der <a href="https://www.delfi.de/">DELFI e.V.</a>, bereitgestellt von <a href="https://gtfs.de/">gtfs.de</a>, Lizenz <a href="https://creativecommons.org/licenses/by/4.0/deed.de">CC BY 4.0</a>, auf eine Musterwoche und Ratingen verkürzt. Linienwege: OpenStreetMap. Für echte Fahrten bitte die offizielle Auskunft nutzen.</p>
     <p>Flugzeuge: Signale (ADS-B) vom eigenen Empfänger, rund 25 Sekunden verzögert. Typen aus der <a href="https://github.com/wiedehopf/tar1090-db">tar1090-db</a>. Formen und Farben sind vereinfacht. In den Optionen abschaltbar.</p>
     <p>3D-Technik: <a href="https://threejs.org/">Three.js</a>. Angeregt von <a href="https://ruhrside.com/">Ruhrside</a> von Felix Rieseberg.</p>
     <p>Gelände, Häuser, Dächer und Straßen sind echt. Fenster, Türen und Farben sind erfunden.</p></div></section>
