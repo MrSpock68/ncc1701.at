@@ -24,13 +24,21 @@ class Netz {
 function backe(o, glieder, extras) {
   const n = new Netz(); o.updateMatrixWorld(true); o.traverse((m) => { if (!m.isMesh) return; let g = null, x = 0; for (let e = m; e; e = e.parent) { g ??= glieder.get(e) ?? null; x ||= extras?.get(e) ?? 0; } const [art, ton] = FARBART.get(m.material) ?? [0]; n.dazu(m.geometry, m.matrixWorld, new THREE.Color(ton ?? m.material.color), [...(g ?? [0, 0]), art, x]); }); return n;
 }
+/** Regenschirm: gewölbte Bahnen zwischen acht Speichen, bogenförmiger Saum, Spitze und Griff */
+function schirm(n) {
+  const M = new THREE.Matrix4(), I = new THREE.Matrix4(), X = .2, Z = .2, OBEN = 2.3, R = .58, T = [5, 0, 5, 8], F = [5, 0, 0, 8], W = new THREE.Color('#ffffff'), INNEN = new THREE.Color('#8c8c8c'), METALL = new THREE.Color('#4a4c50'), P = (a, u, innen) => { const s = Math.abs(sin(a * 4)), r = R * u * (1 - .045 * s * u * u), h = .3 * (1 - cos(u * 1.32)) / (1 - cos(1.32)); return [X + cos(a) * r, OBEN - h - .035 * u * u * (1 - s) * 1.0 + .028 * s * u - (innen ? .006 : 0), Z + sin(a) * r]; };
+  const flaeche = (innen) => { const p = [], N = 32, K = 7; for (let i = 0; i < N; i++) for (let k = 0; k < K; k++) { const a = i / N * 2 * PI, b = (i + 1) / N * 2 * PI, u = k / K, v = (k + 1) / K, q = [P(a, u, innen), P(b, u, innen), P(b, v, innen), P(a, v, innen)]; for (const j of innen ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) p.push(...q[j]); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return g; };
+  n.dazu(flaeche(false), I, W, T); n.dazu(flaeche(true), I, INNEN, T); const stange = (x, y, z, l, r) => n.dazu(new THREE.CylinderGeometry(r, r, l, 7), M.makeTranslation(x, y, z), METALL, F); stange(X, OBEN + .03, Z, .09, .006); stange(X, OBEN - .52, Z, 1.02, .008);
+  for (let i = 0; i < 8; i++) { const a = i * PI / 4, q = P(a, 1, true), v = new THREE.Vector3(...q).sub(new THREE.Vector3(X, OBEN - .02, Z)), g = new THREE.CylinderGeometry(.0035, .0035, v.length(), 4); n.dazu(g, M.compose(new THREE.Vector3(X, OBEN - .035, Z).addScaledVector(v, .5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.clone().normalize()), new THREE.Vector3(1, 1, 1)), METALL, F); }
+  const griff = new THREE.TorusGeometry(.036, .012, 7, 14, PI); n.dazu(griff, M.makeRotationZ(PI).setPosition(X - .036, OBEN - 1.03, Z), new THREE.Color('#5a3a22'), F);
+}
 function person() {
   const f = mensch(), { t, k, beine, arme, helm, haar, brille, ruck } = f.teile, G = new Map([[t, [9, 0]], [k, [10, 0]]]), X = new Map([[haar, 1], [helm, 4], [ruck, 5], [brille, 6]]); beine.forEach(([a, b], i) => { G.set(a, [1, i ? 1 : -1]); G.set(b, [2, i ? 1 : -1]); }); arme.forEach(([a, b], i) => { G.set(a, [3, i ? 1 : -1]); G.set(b, [4, i ? 1 : -1]); });
   const n = backe(f.o, G, X), W = new THREE.Color('#ffffff'), E = new THREE.Euler(), kugel = (x, y, z, a, b, c, rx, teil, farbe = W, bis = PI) => n.dazu(new THREE.SphereGeometry(1, 18, 12, 0, 6.2832, 0, bis), new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(E.set(rx, 0, 0)), new THREE.Vector3(a, b, c)), farbe, teil);
   // langes Haar: Kappe, Seiten, Nacken; Mütze mit Umschlag
   kugel(0, 1.775, -.014, .14, .15, .146, -.42, [10, 0, 3, 2], W, 1.62); kugel(0, 1.655, -.075, .128, .175, .062, .1, [10, 0, 3, 2]); for (const s of [-1, 1]) kugel(s * .112, 1.69, -.012, .034, .14, .058, 0, [10, 0, 3, 2]); kugel(0, 1.858, .082, .088, .024, .046, .55, [10, 0, 3, 2]);
   kugel(0, 1.79, -.01, .139, .15, .146, -.12, [10, 0, 5, 3], W, 1.6); n.dazu(new THREE.TorusGeometry(.13, .02, 8, 24), new THREE.Matrix4().compose(new THREE.Vector3(0, 1.8, -.006), new THREE.Quaternion().setFromEuler(E.set(PI / 2 - .12, 0, 0)), new THREE.Vector3(1, 1.06, 1.35)), new THREE.Color('#c4c4c4'), [10, 0, 5, 3]); kugel(0, 1.95, -.03, .03, .03, .03, 0, [10, 0, 5, 3]); kugel(0, 1.72, -.07, .118, .07, .066, 0, [10, 0, 3, 3]);
-  const stab = new THREE.CylinderGeometry(.008, .008, .98, 6), D = new THREE.Matrix4().makeTranslation(.26, 1.72, .27); n.dazu(stab, D, new THREE.Color('#333333'), [5, 0, 0, 8]); n.dazu(new THREE.ConeGeometry(.56, .2, 10, 1, true), new THREE.Matrix4().makeTranslation(.2, 2.16, .2), W, [5, 0, 5, 8]); return n;
+  schirm(n); return n;
 }
 function rad() { const f = fahrrad(), G = new Map([[f.raeder[0], [6, .35, -.52]], [f.raeder[1], [6, .35, .55]], [f.kurbel, [7, .3, -.05]]]); f.staender.rotation.set(1.75, 0, .26); const n = backe(f.o, new Map([...G].map(([k, v]) => [k, [v[0], v[2]]]))); return n; }
 
