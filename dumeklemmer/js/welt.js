@@ -87,6 +87,10 @@ export class Welt {
     const { d, H } = this, u = Math.min(Math.max((x + d.hx) / d.raster, 0), d.gx - 1.001), v = Math.min(Math.max((z + d.hz) / d.raster, 0), d.gz - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, q = j * d.gx + i; if (this.istFein[q]) return this.feinHoehe(this.fein.get(q), a, b);
     return a + b <= 1 ? H[q] + (H[q + 1] - H[q]) * a + (H[q + d.gx] - H[q]) * b : H[q + d.gx + 1] + (H[q + d.gx] - H[q + d.gx + 1]) * (1 - a) + (H[q + 1] - H[q + d.gx + 1]) * (1 - b);
   }
+  /** Punkt o mindestens r Meter von Hauswänden wegschieben, Hecken und Geländer zählen nicht; liefert, ob etwas im Weg war */
+  wandabstand(o, r, y) {
+    let da = false; for (let k = 0; k < 3; k++) { let n = false; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { if ((i || j) && k) continue; for (const e of this.zellen.get(this.schluessel(o.x + i * r, o.z + j * r)) ?? []) { if (e.deck || e.bahn || e.hecke || e.planke || e.r || e.innen || y > e.oben + .25 || y < e.unten) continue; const dx = e.bx - e.ax, dz = e.bz - e.az, t = Math.min(1, Math.max(0, ((o.x - e.ax) * dx + (o.z - e.az) * dz) / (dx * dx + dz * dz || 1))), qx = o.x - e.ax - dx * t, qz = o.z - e.az - dz * t, q = Math.hypot(qx, qz); if (q < r - 1e-4 && q > 1e-5) { o.x += qx / q * (r - q); o.z += qz / q * (r - q); n = da = true; } } } if (!n) break; } return da;
+  }
   /** Freier Blick von a nach b, was Vordächer angeht: Anteil 0..1 */
   vordachfrei(a, b) {
     let frei = 1; for (const e of this.offen.values()) for (const [x, y, z, w] of e.vordach ?? []) { if (Math.abs(x - a.x) > 9 || Math.abs(z - a.z) > 9 || Math.abs(y - a.y) > 7) continue; const S = Math.sin(w), C = Math.cos(w), lok = (p) => [(p.x - x) * C - (p.z - z) * S, p.y - y, (p.x - x) * S + (p.z - z) * C], A = lok(a), B = lok(b), M = [1.1, .3, .72]; let t0 = 0, t1 = 1; for (let i = 0; i < 3; i++) { const d = B[i] - A[i]; if (Math.abs(d) < 1e-6) { if (Math.abs(A[i]) > M[i]) t0 = 2; continue; } const u = (-M[i] - A[i]) / d, v = (M[i] - A[i]) / d; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v)); } if (t0 <= t1 && t0 < frei) frei = t0; } return frei;
