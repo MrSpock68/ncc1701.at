@@ -39,8 +39,8 @@ export function busteile() {
   const F = .63; tuer.kasten(0, BODEN - .02, F / 2, .035, .12, F, 0, DUNKEL); tuer.kasten(0, 2.2, F / 2, .035, .06, F, 0, DUNKEL); for (const z of [.025, F - .025]) tuer.kasten(0, BODEN, z, .035, 1.88, .05, 0, DUNKEL); tuer.kasten(-.03, BODEN + .7, F - .1, .025, .5, .025, 0, GELB); tglas.viereck([0, BODEN + .1, .05], [0, BODEN + .1, F - .05], [0, 2.2, F - .05], [0, 2.2, .05], G);
   return teile = Object.fromEntries(Object.entries({ a, i, g, tuer, tglas, licht, rueck }).map(([k, b_]) => { const q = b_.geometrie(); q.userData.geteilt = true; return [k, q]; }));
 }
-const anzeige = (b, h, breit, hoch) => { const c = document.createElement('canvas'); c.width = b; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(breit, hoch), new THREE.MeshBasicMaterial({ map: t })); return { m, schreib(f) { const g = c.getContext('2d'); g.fillStyle = '#0a0a0b'; g.fillRect(0, 0, b, h); f(g, b, h); t.needsUpdate = true; } }; };
-const SCHRIFT = 'DINish, Bahnschrift, Arial, sans-serif', LED = '#ffb42e';
+export const anzeige = (b, h, breit, hoch) => { const c = document.createElement('canvas'); c.width = b; c.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(breit, hoch), new THREE.MeshBasicMaterial({ map: t })); return { m, schreib(f) { const g = c.getContext('2d'); g.fillStyle = '#0a0a0b'; g.fillRect(0, 0, b, h); f(g, b, h); t.needsUpdate = true; } }; };
+export const SCHRIFT = 'DINish, Bahnschrift, Arial, sans-serif'; export const LED = '#ffb42e';
 let stoffe = null;
 /** Ein Bus: o Gruppe, tuer(0..1), licht(nacht, bremst), innen(text) */
 export function busmodell(nr, ziel) {

@@ -14,16 +14,19 @@ function mitKoernung(m, koernung, vor = '', dazu = null) {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWelt;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWelt=(modelMatrix*vec4(position,1.)).xyz;');
     if (vor) s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + vor);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWelt;uniform float streu,bluete;uniform vec3 streuFarbe,wiese,acker[16];' + (dazu ? 'uniform sampler2D arten;' : '') + RAUSCHEN)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWelt;uniform float streu,bluete;uniform vec3 streuFarbe,wiese,acker[16];' + (dazu ? 'uniform sampler2D arten;uniform vec4 loch[2];uniform vec2 lochmass[2];' : '') + RAUSCHEN)
       .replace('#include <color_fragment>', '#include <color_fragment>\nfloat nah=1.-smoothstep(20.,140.,distance(vWelt,cameraPosition));\n' + koernung);
   };
   return m;
 }
 
 const schluessel = (k, m) => { m.customProgramCacheKey = () => k; return m; };
+/** Öffnungen im Gelände vor Tunnelportalen: Anfang x z, Richtung; Länge, halbe Breite */
+export const LOCH = { loch: { value: [0, 1].map(() => new THREE.Vector4()) }, lochmass: { value: [0, 1].map(() => new THREE.Vector2()) } };
 const LEER = new THREE.DataTexture(new Uint8Array([1, 0, 0, 255]), 1, 1); LEER.needsUpdate = true;
 export function bodenStoff(bild, arten = LEER) {
   return schluessel('boden', mitKoernung(new THREE.MeshLambertMaterial({ map: bild }), `
+    for(int i=0;i<2;i++){vec2 lp=vWelt.xz-loch[i].xy;float ll=dot(lp,loch[i].zw);if(ll>0.&&ll<lochmass[i].x&&abs(lp.y*loch[i].z-lp.x*loch[i].w)<lochmass[i].y)discard;}
     float gr=rau(vWelt.xz*.035)*.6+rau(vWelt.xz*.17)*.4;
     vec3 roh=diffuseColor.rgb;float wald=(1.-smoothstep(.115,.2,roh.g))*step(roh.b*1.25,roh.g),laub=wald*streu; // Waldboden ist in der Bodenkarte dunkelgrün
     if(roh.g>roh.r*1.12&&roh.g>roh.b*1.25)diffuseColor.rgb*=wiese;
@@ -36,7 +39,7 @@ export function bodenStoff(bild, arten = LEER) {
       if(kl>2.5&&kl<3.5){int fr=min(15,int(ak.b*255.+.5));float rillen=fr==9?0.:1.;float q=dot(vWelt.xz,vec2(-sin(wk),cos(wk))),b=fwidth(q);diffuseColor.rgb=mix(diffuseColor.rgb,acker[fr]*(fr==3?1.-.4*nah:1.)*(.8+.4*gr)*(1.+nah*(fein-.5)*.5),.86);diffuseColor.rgb*=1.+rillen*.15*sin(q*8.4)*(1.-smoothstep(.12,.38,b))+.06*sin(q*1.05)*(1.-smoothstep(1.,3.,b));float sp=abs(abs(mod(q,21.)-10.5)-.95);diffuseColor.rgb*=1.-rillen*.3*(1.-smoothstep(.16,.26+b,sp))*(1.-smoothstep(.8,2.5,b));}
       else if(kl>1.5&&kl<2.5){float fl=rau(vWelt.xz*.9)*.6+rau(vWelt.xz*2.7)*.4;diffuseColor.rgb*=.86+.3*fl;if(bluete>.01){vec2 zq=vWelt.xz*9.,z=floor(zq);float w=zuf(z),rund=1.-smoothstep(.12,.2,length(zq-z-.5-.5*(vec2(w,zuf(z+7.))-.5)));diffuseColor.rgb=mix(diffuseColor.rgb,w>.5?vec3(.75,.55,.03):vec3(.8),step(1.-bluete*.9,zuf(z+31.))*nah*.8*rund);}}
       else if(kl>6.5&&kl<7.5){float q=dot(vWelt.xz,vec2(-sin(wk),cos(wk)));diffuseColor.rgb*=1.+.07*sign(sin(q*.63))*(1.-smoothstep(1.,4.,fwidth(q)));}
-    }`, '', { arten: { value: arten } }));
+    }`, '', { arten: { value: arten }, ...LOCH }));
 }
 /** Kern einer Hecke; die Blätter kommen in der Nähe dazu */
 export const heckenStoff = () => schluessel('hecke', mitKoernung(new THREE.MeshLambertMaterial(), 'vec2 ku=vec2(vWelt.x+vWelt.z*.83,vWelt.y+vWelt.z*.21-vWelt.x*.17);float kh=korn(ku*7.)*.55+korn(ku*19.)*.45;diffuseColor.rgb*=.22+.95*kh*kh+.3*kh;'));

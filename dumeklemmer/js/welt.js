@@ -455,6 +455,7 @@ export class Welt {
   wegeBei(x0, z0, x1, z1) {
     const aus = [], K = this.d.kachel; for (let b = Math.floor((z0 + this.d.hz) / K); b <= Math.floor((z1 + this.d.hz) / K); b++) for (let a = Math.floor((x0 + this.d.hx) / K); a <= Math.floor((x1 + this.d.hx) / K); a++) for (const w of this.offen.get(a + '_' + b)?.wegstuecke ?? []) { const [ax, az, dx, dz, r] = w; if (Math.max(ax, ax + dx) + r > x0 && Math.min(ax, ax + dx) - r < x1 && Math.max(az, az + dz) + r > z0 && Math.min(az, az + dz) - r < z1) aus.push(w); } return aus;
   }
+  loch(i, x, z, dx, dz, l, b) { S.LOCH.loch.value[i].set(x, z, dx, dz); S.LOCH.lochmass.value[i].set(l, b); }
   gebaut(x, z) { return !!this.offen.get(Math.floor((x + this.d.hx) / this.d.kachel) + '_' + Math.floor((z + this.d.hz) / this.d.kachel))?.gruppe; }
   hecke(b, k, h, sorte, e) { // Kern mit gerundeter Krone, folgt dem Gelände
     const t = h < 1.1 ? .5 : .75; for (let i = 0; i < k.length - 2; i += 2) { const [ax, az, bx, bz] = k.slice(i, i + 4), l = Math.hypot(bx - ax, bz - az); if (l < .1) continue; const n = Math.max(1, Math.round(l / 1.6)), dx = (bx - ax) / l, dz = (bz - az) / l; this.eintragen({ hecke: true, ax, az, bx, bz, oben: Math.max(this.hoehe(ax, az), this.hoehe(bx, bz)) + h }, e, 1); e.hecken.push([ax, az, bx, bz, h, sorte, t]);
