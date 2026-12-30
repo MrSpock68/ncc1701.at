@@ -87,6 +87,10 @@ export class Welt {
     const { d, H } = this, u = Math.min(Math.max((x + d.hx) / d.raster, 0), d.gx - 1.001), v = Math.min(Math.max((z + d.hz) / d.raster, 0), d.gz - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, q = j * d.gx + i; if (this.istFein[q]) return this.feinHoehe(this.fein.get(q), a, b);
     return a + b <= 1 ? H[q] + (H[q + 1] - H[q]) * a + (H[q + d.gx] - H[q]) * b : H[q + d.gx + 1] + (H[q + d.gx] - H[q + d.gx + 1]) * (1 - a) + (H[q + 1] - H[q + d.gx + 1]) * (1 - b);
   }
+  /** Freier Blick von a nach b, was Vordächer angeht: Anteil 0..1 */
+  vordachfrei(a, b) {
+    let frei = 1; for (const e of this.offen.values()) for (const [x, y, z, w] of e.vordach ?? []) { if (Math.abs(x - a.x) > 9 || Math.abs(z - a.z) > 9 || Math.abs(y - a.y) > 7) continue; const S = Math.sin(w), C = Math.cos(w), lok = (p) => [(p.x - x) * C - (p.z - z) * S, p.y - y, (p.x - x) * S + (p.z - z) * C], A = lok(a), B = lok(b), M = [1.1, .3, .72]; let t0 = 0, t1 = 1; for (let i = 0; i < 3; i++) { const d = B[i] - A[i]; if (Math.abs(d) < 1e-6) { if (Math.abs(A[i]) > M[i]) t0 = 2; continue; } const u = (-M[i] - A[i]) / d, v = (M[i] - A[i]) / d; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v)); } if (t0 <= t1 && t0 < frei) frei = t0; } return frei;
+  }
   /** Boden unter den Füßen: Gelände oder Brücke, die nicht höher als eine Stufe über y liegt */
   grund(x, z, y = 1e9) {
     let h = this.hoehe(x, z);
@@ -226,7 +230,7 @@ export class Welt {
     const [ka, kb] = e.k.split('_').map(Number), x0 = ka * this.d.kachel - this.d.hx, z0 = kb * this.d.kachel - this.d.hz;
     for (const h of j.h ?? []) {
       if (++takt % 8 === 0) yield;
-      hausEcht(h, x0, z0, { wand, dach, glatt, nummer, stein }, (ax, az, bx, bz, oben) => this.eintragen({ ax, az, bx, bz, oben }, e, 2), (x, z) => this.hoehe(x, z), (x, z, unten, oben) => this.eintragen({ planke: true, ax: x, az: z, bx: x, bz: z, r: .08, unten, oben }, e));
+      hausEcht(h, x0, z0, { wand, dach, glatt, nummer, stein, vordach: e.vordach ??= [] }, (ax, az, bx, bz, oben) => this.eintragen({ ax, az, bx, bz, oben }, e, 2), (x, z) => this.hoehe(x, z), (x, z, unten, oben) => this.eintragen({ planke: true, ax: x, az: z, bx: x, bz: z, r: .08, unten, oben }, e));
       h[3].forEach((i, n) => e.plan[n ? 'lineTo' : 'moveTo'](x0 + h[0][i * 3] / 20, z0 + h[0][i * 3 + 1] / 20)); e.plan.closePath(); if (h[7]) { const i = h[3][0] * 3, [s, n] = h[7].split('|'); e.adr.push([x0 + h[0][i] / 20, z0 + h[0][i + 1] / 20, s, n]); }
     }
     // Wege von unten nach oben: Bach, Gehweg, Erde, Asphalt, Striche
