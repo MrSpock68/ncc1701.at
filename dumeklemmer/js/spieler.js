@@ -113,7 +113,7 @@ export class Spieler {
     else if (p.y - h > .22 + abs(this.tempo) * dt * .5) { this.luft = true; this.v.y = min(0, this.v.y); } else { this.v.y = begr((h - p.y) / dt, -8, 8); p.y = h; }
   }
   laufen(dt, e) {
-    const l = min(1, hypot(e.x, e.y)), ziel = l * (e.schnell ? 8.5 : 4.2);
+    const l = min(1, hypot(e.x, e.y)), ziel = l * (e.schnell ? 5.3 : 2.6);
     if (l > .05) { const w = this.kw - atan2(e.x, e.y); this.richtung = dreh(this.richtung + dreh(w - this.richtung) * (1 - exp(-dt * 11))); }
     this.tempo += (ziel - this.tempo) * (1 - exp(-dt * (this.luft ? 1.5 : 9))); if (this.tempo < .02) this.tempo = 0; this.umgehen();
     this.p.x += sin(this.richtung) * this.tempo * dt; this.p.z += cos(this.richtung) * this.tempo * dt; this.w.stoss(this.p, .32, this.p.y);
@@ -198,7 +198,7 @@ export class Spieler {
     const c = cos(this.kh), b = new THREE.Vector3(a.x - sin(this.kw) * c * ab, a.y + sin(this.kh) * ab, a.z - cos(this.kw) * c * ab), s = min(this.w.sicht(a, b), this.w.vordachfrei(a, b), this.oepnv?.blickfrei(a, b) ?? 1), w = s < 1 ? max(s * .5, s - .35 / ab) : 1;
     this.fern = this.sprung || w < this.fern ? w : this.fern + (w - this.fern) * (1 - exp(-dt * 4)); b.lerpVectors(a, b, this.fern); b.y = max(b.y, this.w.grund(b.x, b.z, max(b.y, this.p.y + .5)) + .45); if (this.p.y - this.w.hoehe(this.p.x, this.p.z) > 1.5) b.y = max(b.y, this.p.y + .45); /* auf einer Brücke bleibt auch die Kamera oben, selbst neben dem Geländer */ { const c = this.w.tunneldecke(this.p.x, this.p.z, this.p.y + .5) ?? this.w.tunneldecke(b.x, b.z, this.p.y + .5); if (c !== null) b.y = min(b.y, c - .3); }
     { // Abstand zu Wänden auch zur Seite: sonst schneidet die nahe Bildebene ein Loch hinein
-      const q = { x: b.x, z: b.z }; let eng = false; if (this.w.wandabstand(q, .5, b.y)) { const c = new THREE.Vector3(q.x, b.y, q.z); if (this.w.sicht(a, c) === 1) b.copy(c); const p = { x: b.x, z: b.z }; eng = this.w.wandabstand(p, .47, b.y); } const n = eng ? .06 : .3; if (this.k.near !== n) { this.k.near = n; this.k.updateProjectionMatrix(); }
+      const q = { x: b.x, z: b.z }; let eng = false; if (this.w.wandabstand(q, .5, b.y)) { const c = new THREE.Vector3(q.x, b.y, q.z); if (this.w.sicht(a, c) === 1) b.copy(c); const p = { x: b.x, z: b.z }; eng = this.w.wandabstand(p, .49, b.y); } const n = eng ? .05 : this.w.wandabstand({ x: b.x, z: b.z }, 1.1, b.y - 1.6) ? .1 : .3; /* auch Fensterbänke, Dachkanten und Vordächer ragen in den Nahbereich */ if (this.k.near !== n) { this.k.near = n; this.k.updateProjectionMatrix(); }
     }
     this.k.position.copy(b); const nah = b.distanceTo(z) < (f === 'auto' ? 2.6 : 1.5); for (const m of this.versteckt ?? []) m.visible = true; this.versteckt = null; if (nah) { this.versteckt = [this.modell[f].o]; this.modell[f].o.visible = false; } /* so dicht dran sähe man in den Kopf hinein */ if (this.kh < 0) this.k.lookAt(b.x + sin(this.kw) * c, b.y - sin(this.kh), b.z + cos(this.kw) * c); else this.k.lookAt(a); /* Blick nach oben: der Winkel gilt, auch wenn der Boden die Kamera aufhält */ const fv = this.feld + (f === 'auto' ? min(16, abs(this.tempo) * .35) : 0); if (abs(fv - this.k.fov) > .05) { this.k.fov = fv; this.k.updateProjectionMatrix(); } this.sprung = false;
   }

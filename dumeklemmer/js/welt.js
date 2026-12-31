@@ -89,7 +89,7 @@ export class Welt {
   }
   /** Punkt o mindestens r Meter von Hauswänden wegschieben, Hecken und Geländer zählen nicht; liefert, ob etwas im Weg war */
   wandabstand(o, r, y) {
-    let da = false; for (let k = 0; k < 3; k++) { let n = false; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { if ((i || j) && k) continue; for (const e of this.zellen.get(this.schluessel(o.x + i * r, o.z + j * r)) ?? []) { if (e.deck || e.bahn || e.hecke || e.planke || e.r || e.innen || y > e.oben + .25 || y < e.unten) continue; const dx = e.bx - e.ax, dz = e.bz - e.az, t = Math.min(1, Math.max(0, ((o.x - e.ax) * dx + (o.z - e.az) * dz) / (dx * dx + dz * dz || 1))), qx = o.x - e.ax - dx * t, qz = o.z - e.az - dz * t, q = Math.hypot(qx, qz); if (q < r - 1e-4 && q > 1e-5) { o.x += qx / q * (r - q); o.z += qz / q * (r - q); n = da = true; } } } if (!n) break; } return da;
+    let da = false; for (let k = 0; k < 3; k++) { let n = false; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) { if ((i || j) && k) continue; for (const e of this.zellen.get(this.schluessel(o.x + i * r, o.z + j * r)) ?? []) { if (e.deck || e.bahn || e.hecke || e.zaun || e.planke || e.r || e.innen || y > e.oben + .25 || y < e.unten) continue; const dx = e.bx - e.ax, dz = e.bz - e.az, t = Math.min(1, Math.max(0, ((o.x - e.ax) * dx + (o.z - e.az) * dz) / (dx * dx + dz * dz || 1))), qx = o.x - e.ax - dx * t, qz = o.z - e.az - dz * t, q = Math.hypot(qx, qz); if (q < r - 1e-4 && q > 1e-5) { o.x += qx / q * (r - q); o.z += qz / q * (r - q); n = da = true; } } } if (!n) break; } return da;
   }
   /** Freier Blick von a nach b, was Vordächer angeht: Anteil 0..1 */
   vordachfrei(a, b) {
@@ -145,7 +145,7 @@ export class Welt {
   sicht(a, b) {
     let frei = 1; const l = Math.hypot(b.x - a.x, b.z - a.z), gesehen = new Set();
     for (let s = 0; s <= l + 4; s += 4) for (const e of this.zellen.get(this.schluessel(a.x + (b.x - a.x) * Math.min(1, s / (l || 1)), a.z + (b.z - a.z) * Math.min(1, s / (l || 1)))) ?? []) {
-      if (e.deck || e.bahn || e.planke || e.r || e.hecke || gesehen.has(e)) continue; gesehen.add(e);
+      if (e.deck || e.bahn || e.planke || e.r || e.hecke || e.zaun || gesehen.has(e)) continue; gesehen.add(e);
       const rx = b.x - a.x, rz = b.z - a.z, sx = e.bx - e.ax, sz = e.bz - e.az, n = rx * sz - rz * sx; if (Math.abs(n) < 1e-6) continue;
       const t = ((e.ax - a.x) * sz - (e.az - a.z) * sx) / n, u = ((e.ax - a.x) * rz - (e.az - a.z) * rx) / n;
       if (t > 0 && t < frei && u >= 0 && u <= 1 && a.y + (b.y - a.y) * t < e.oben + 1) frei = t;
@@ -271,6 +271,7 @@ export class Welt {
     yield; for (const [ax, az, bx, bz] of j.w) this.band(strich, [ax, az, bx, bz], .14, F.strich, false); for (let i = 0; i < (j.p?.length ?? 0); i += 4) this.band(strich, j.p.slice(i, i + 4), .1, F.strich, false);
     e.netz = j.v ?? []; if (j.c) { const n = j.c.length / 5, c = e.autos = new Float32Array(n * 8), park = e.parkart = new Uint8Array(n), [a, b] = e.k.split('_').map(Number), x0 = a * this.d.kachel - this.d.hx, z0 = b * this.d.kachel - this.d.hz; for (let i = 0; i < n; i++) { const [t, f, X, Z, r] = j.c.slice(i * 5, i * 5 + 5), x = x0 + X / 10, z = z0 + Z / 10, w = r / 100, S = Math.sin(w), C = Math.cos(w), H = (l, q) => this.hoehe(x + S * l + C * q, z + C * l - S * q), v = H(1.4, 0), h = H(-1.4, 0), li = H(0, .75), re = H(0, -.75); park[i] = t / 10 | 0; c.set([t % 10, f, x, z, w, (v + h + li + re) / 4 + .03, -Math.atan2(v - h, 2.8), Math.atan2(li - re, 1.5)], i * 8); } } // geparkte Autos stehen, wie der Boden es will
     yield; for (const [a, k] of j.l ?? []) this.planke(a === 2 ? beton : hoch, e, a, k);
+    e.durchgaenge = []; for (const [, b, belag, , , k, decks] of j.s) if (belag !== 5 && !decks) for (let i = 0; i < k.length - 2; i += 2) e.durchgaenge.push([k[i], k[i + 1], k[i + 2] - k[i], k[i + 3] - k[i + 1], b / 2 + .25]);
     e.wegstuecke = []; for (const [art, b, belag, geh, , k] of j.s) if (belag !== 5) for (let i = 0; i < k.length - 2; i += 2) e.wegstuecke.push([k[i], k[i + 1], k[i + 2] - k[i], k[i + 3] - k[i + 1], b / 2 + .22 + (geh & 1 ? 1.7 : 0)]); e.hecken = []; const kerne = S.HECKENSTOFF.map(() => new Bau()); for (const [a, h, k, sorte] of j.z) if (a === 'hedge') { const s = sorte ?? Math.abs(Math.round(k[0] * 7 + k[1] * 3)) % 3; this.hecke(kerne[s], k, h, s, e); } else if (a !== 'bach') this.zaun(glatt, a, h, k, e); kerne.forEach((b, i) => dazu(b, S.HECKENSTOFF[i], true)); this.heckenStand = (this.heckenStand ?? 0) + 1;
     for (const [bel, p] of j.e ?? []) { const v = []; for (let i = 0; i < p.length; i += 2) v.push(new THREE.Vector2(p[i], p[i + 1])); let t; try { t = THREE.ShapeUtils.triangulateShape(v, []); } catch { continue; } const h = v.map((q) => [q.x, this.hoehe(q.x, q.y) + .03, q.y]); for (let [a, b, c] of t) { if ((v[b].x - v[a].x) * (v[c].y - v[a].y) - (v[b].y - v[a].y) * (v[c].x - v[a].x) > 0) [b, c] = [c, b]; this.haften(bel > 1 ? erde : unter, h[a], h[b], h[c], [F.asphalt, F.pflaster, F.erde, F.schotter, F.kies, F.gras][bel]); } } // gerundete Einmündungen von Wegen
     e.lampen = []; for (let i = 0; i < (j.u?.length ?? 0); i += 4) this.laterne(glatt, e, ...j.u.slice(i, i + 4)); yield;
@@ -320,6 +321,14 @@ export class Welt {
         for (let s = 0; s < t; s++) { const p = (v) => [ax + (bx - ax) * v / t, az + (bz - az) * v / t], a = p(s), m = p(s + .5), ha = this.hoehe(...a), hm = this.hoehe(...m); bau.kasten(a[0], ha - .3, a[1], .22, h + .35, .26, w, F.gelaender); for (let q = 0; q < h; q += .5) bau.kasten(m[0], hm - .2 + q, m[1], l / t, .47, .12, w, q % 1 ? F.laerm : F.laerm2); } }
       return;
     }
+    // Wo ein Weg hindurchführt, bleibt ein Durchgang offen
+    { const neu = []; for (let i = 0; i < k.length - 2; i += 2) { const [ax, az, bx, bz] = k.slice(i, i + 4), ux = bx - ax, uz = bz - az, l = Math.hypot(ux, uz), luecken = []; if (l < .05) continue;
+      for (const [x, z, dx, dz, b] of e.durchgaenge) { if (Math.max(ax, bx) < Math.min(x, x + dx) || Math.min(ax, bx) > Math.max(x, x + dx) || Math.max(az, bz) < Math.min(z, z + dz) || Math.min(az, bz) > Math.max(z, z + dz)) continue; const n = ux * dz - uz * dx; if (Math.abs(n) < 1e-6) continue; const t = ((x - ax) * dz - (z - az) * dx) / n, v = ((x - ax) * uz - (z - az) * ux) / n; if (t < 0 || t > 1 || v < 0 || v > 1) continue; const q = Math.min(5, b * l * Math.hypot(dx, dz) / Math.abs(n)) / l; luecken.push([t - q, t + q]); }
+      let von = 0; for (const [a, b] of luecken.sort((p, q) => p[0] - q[0])) { if (a > von) neu.push([von, a, ax, az, ux, uz]); von = Math.max(von, b); } if (von < 1) neu.push([von, 1, ax, az, ux, uz]); }
+    if (art !== 'hedge') { for (const [a, b, x, z, dx, dz] of neu) { const p = [x + dx * a, z + dz * a, x + dx * b, z + dz * b]; if (Math.hypot(p[2] - p[0], p[3] - p[1]) < .15) continue; this.eintragen({ zaun: true, ax: p[0], az: p[1], bx: p[2], bz: p[3], oben: Math.max(this.hoehe(p[0], p[1]), this.hoehe(p[2], p[3]), this.hoehe((p[0] + p[2]) / 2, (p[1] + p[3]) / 2)) + h }, e, 1); this.zaunteil(bau, art, h, p); } return; } }
+    this.zaunteil(bau, art, h, k);
+  }
+  zaunteil(bau, art, h, k) {
     const f = art === 'hedge' ? F.hecke : art === 'fence' ? F.zaun : F.mauer, d = art === 'hedge' ? .8 : .25;
     for (let i = 0; i < k.length / 2 - 1; i++) {
       const [ax, az, bx, bz] = k.slice(i * 2, i * 2 + 4), l = Math.hypot(bx - ax, bz - az), t = Math.ceil(l / 3), w = Math.atan2(-(bz - az), bx - ax);
