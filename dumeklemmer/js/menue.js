@@ -12,7 +12,7 @@ export const OPTIONEN = [
   ['wetter', 'Wetter', 'wahl', 'draussen', { draussen: 'Wie draußen', klar: 'Heiter', wolken: 'Bedeckt', niesel: 'Niesel', regen: 'Regen', nebel: 'Nebel', schnee: 'Schnee', gewitter: 'Gewitter' }],
   ['jahreszeit', 'Jahreszeit', 'wahl', 'draussen', { draussen: 'Wie draußen', winter: 'Winter', fruehling: 'Frühling', sommer: 'Sommer', herbst: 'Herbst' }],
   ['verkehr', 'Verkehr und Fußgänger', 'schalter', true],
-  ['bus', 'Busse und S6 nach Fahrplan', 'schalter', true],
+  ['bus', 'Busse, S6 und U72 nach Fahrplan', 'schalter', true],
   ['dichte', 'Wie viel los ist', 'regler', 100, [20, 200, 10], (v) => v + ' %'],
   ['stau', 'Echte Staus und Baustellen', 'schalter', true],
   ['tiere', 'Tiere', 'schalter', true],
