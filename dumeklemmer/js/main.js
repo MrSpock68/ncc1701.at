@@ -98,7 +98,7 @@ async function los() {
   };
   const naviTakt = () => navi.zeig(menue.o.navi && sp.art === 'auto' && !menue.offen && !!welt.bahn(sp.p.x, sp.p.z, sp.p.y), sp.p.x, sp.p.z, sp.richtung);
   // Tageszeit, Laternen und Scheinwerfer
-  const abs_ = Math.abs; let busTon = 0, zugTon = 0, rollton = 0, bahnTakt = 0, bahnStand = 0, senke = null, senkenZeit = 0; const licht = (dt, e) => {
+  const abs_ = Math.abs; let stickZeit = 0, busTon = 0, zugTon = 0, rollton = 0, bahnTakt = 0, bahnStand = 0, senke = null, senkenZeit = 0; const licht = (dt, e) => {
     gras.schritt(sp.p.x, sp.p.z); if (LICHT.nebel.value.x > .001 && (senkenZeit -= dt) < 0) { senkenZeit = 1.5; let tief = 1e9; for (let i = 0; i < 24; i++) { const a = i * 2.4, r = 40 + i * 15; tief = Math.min(tief, welt.hoehe(sp.p.x + Math.cos(a) * r, sp.p.z + Math.sin(a) * r)); } senke = senke === null ? tief : senke + (tief - senke) * .25; LICHT.nebel.value.y = senke + 1.5; } wald.schritt(dt, sp.p.x, sp.p.z, uhr.wetter.wind, (a, b) => welt.hoehe(a, b), SONNE); uhr.schritt(dt); lichtkarte.schritt(welt, sp.p); if (menue.lief && menue.o.wetter === 'draussen' && performance.now() - frage > 12e5 && !document.hidden) nachfragen();
     if ((dachZeit -= dt) < 0) { dachZeit = .25; dach = !!sp.bus || welt.grund(sp.p.x, sp.p.z) > sp.p.y + 2 || welt.tunneldecke(sp.p.x, sp.p.z, sp.p.y + .5) !== null; ton.regen(menue.offen ? 0 : uhr.wetter.r * (dach ? .25 : 1)); } tropfen.copy(szene.fog.color).multiplyScalar(1.25).addScalar(.06 + LICHT.nacht.value * .1); schauer.schritt(dt, uhr.wetter, kamera, tropfen, dach, r.domElement.height); const n = LICHT.nacht.value, a = sp.art === 'auto', S = Math.sin(sp.richtung), C = Math.cos(sp.richtung); lampenStoff.uniforms.hoehe.value = r.domElement.height;
     LICHT.scheinAn.value = n < .02 ? 0 : a ? 1.5 : sp.art === 'moped' ? .95 : sp.art === 'rad' ? .7 : 0; LICHT.scheinOrt.value.set(sp.p.x + S * (a ? 1.6 : .5), sp.p.y + (a ? .62 : .85), sp.p.z + C * (a ? 1.6 : .5)); const kipp = a ? -.075 : -.13; LICHT.scheinDir.value.set(S, kipp + Math.sin(-(sp.neig?.[0] ?? 0)), C).normalize();
@@ -111,6 +111,8 @@ async function los() {
     const e = ein.lies(), neu = e.neu;
     const still = () => { neu.clear(); for (const k of ['x', 'y', 'gas', 'bremse', 'bx', 'by', 'sx', 'sy', 'rad', 'hand']) e[k] = 0; };
     if (unterwegs) { const u = unterwegs, f = welt.bereit(u.x, u.z, 620); $('reisebalken').style.width = f * 100 + '%'; still(); neu.clear(); welt.schritt(u.x, u.z, 30); if (f === 1) { unterwegs = null; hin(u.x, u.z, u.w, u.name); document.body.classList.remove('reist'); } return; }
+    if (menue.offen && menue.seite === 'steuerung') { const t = ein.padText(); if ($('padinfo').textContent !== t) $('padinfo').textContent = t; }
+    if (ein.pad && !menue.offen && !karte.offen && sp.art !== 'fuss' && e.y > .7 && e.gas < .05 && Math.abs(sp.tempo) < .5) { if ((stickZeit += dt) > .8) { stickZeit = -12; melde('Gas gibst du mit RT, gebremst wird mit LT'); } } else if (stickZeit > 0) stickZeit = 0;
     if (menue.offen) { menue.steuern(neu); still(); if (!menue.lief) e.bx = -dt * .05; }
     else if (karte.offen) { karte.steuern(dt, e); if (neu.has('karte') || neu.has('zurueck')) karteZu(); still(); }
     else {

@@ -17,7 +17,7 @@ export class Karte {
   klickziel(x, z, zoom) { const s = this.naechster(x, z, 3), w = this.naechster(x, z, 1, false, 2); return w.q < s.q && s.q > 14 / zoom ? w : s; }
   /** nächster Weg: {q: Abstand, x, z, r: Richtung, name, rang} */
   naechster(x, z, mind = 0, nurName = false, hoechst = 9) {
-    let best = { q: 1e9 }; for (const [r, n, k] of this.d.karte) { if (r < mind || r > hoechst || (nurName && !n)) continue; const o = k.box ??= this.kasten(k); if (o[0] - x > best.q || x - o[2] > best.q || o[1] - z > best.q || z - o[3] > best.q) continue; for (let i = 0; i < k.length - 2; i += 2) {
+    let best = { q: 1e9 }; for (const [r, n, k] of this.d.karte) { if (r < mind || r > hoechst || (nurName && (!n || n === 'Stadtbahn'))) continue; const o = k.box ??= this.kasten(k); if (o[0] - x > best.q || x - o[2] > best.q || o[1] - z > best.q || z - o[3] > best.q) continue; for (let i = 0; i < k.length - 2; i += 2) {
       const dx = k[i + 2] - k[i], dz = k[i + 3] - k[i + 1], t = Math.min(1, Math.max(0, ((x - k[i]) * dx + (z - k[i + 1]) * dz) / (dx * dx + dz * dz || 1))), a = k[i] + dx * t, b = k[i + 1] + dz * t, q = Math.hypot(a - x, b - z);
       if (q < best.q) best = { q, x: a, z: b, r: Math.atan2(dx, dz), name: n, rang: r }; } } return best;
   }
