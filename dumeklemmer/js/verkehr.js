@@ -167,5 +167,7 @@ export class Verkehr {
     } for (const k in leute) for (const r of leute[k]) r.fertig();
   }
   /** Was dem Spieler im Weg steht: Rechtecke mit Mitte, Richtung und halben Maßen */
+  /** Stünde hier ein Fahrzeug (halbe Breite halb) Autos oder Bussen im Weg? */
+  stoert(x, z, y, halb) { for (const k of this.kanten) { if (k.art === 3 || hypot(k.mx - x, k.mz - z) > k.l / 2 + 12) continue; const spur = k.art === 4 ? k.b / 2 : k.ein ? 0 : min(k.b / 2 - 1.05, 1.75); for (let i = 1; i < k.s.length; i++) { const dx = k.x[i] - k.x[i - 1], dz = k.z[i] - k.z[i - 1], t = klemme(((x - k.x[i - 1]) * dx + (z - k.z[i - 1]) * dz) / (dx * dx + dz * dz || 1)); if (hypot(k.x[i - 1] + dx * t - x, k.z[i - 1] + dz * t - z) < spur + 1.2 + halb) return true; } } return false; }
   hindernis(x, z) { if (hypot(x - this.x, z - this.z) > 18) this.parkplaetze(x, z); /* nach einem Ortswechsel zuerst neu umsehen */ const l = []; for (const n of this.nah) if (abs(n.x - x) < 6 && abs(n.z - z) < 6) l.push(n); for (const a of this.autos) if (abs(a.x - x) < 7 && abs(a.z - z) < 7) l.push({ x: a.x, z: a.z, y: a.y, r: a.w, L: a.L / 2, B: TYPEN[a.typ].B / 2 }); for (const a of this.leute) if (abs(a.x - x) < 3 && abs(a.z - z) < 3) l.push({ x: a.x, z: a.z, y: a.y, r: a.w, L: a.rad_ ? .8 : .2, B: .2 }); if (!this.sp?.bus) for (const b of this.busse) if (abs(b.x - x) < 14 && abs(b.z - z) < 14) l.push({ x: b.x, z: b.z, y: b.y, r: b.w, L: 6, B: 1.27, teil: b.teil }); return l.filter((q) => !q.teil); }
 }
